@@ -339,11 +339,9 @@ if [ -f /tmp/kbn.xml ] && grep -q 'text="حفظ"' /tmp/kbn.xml; then
 else
   echo "KB_SAVE_PROOF_NOTE FAIL: «حفظ» مش في شجرة شاشة الملاحظة والكيبورد مفتوح"
 fi
-if [ -f /tmp/kbn.xml ] && grep -q 'كلمات' /tmp/kbn.xml; then
-  echo "WORDS_PROOF PASS: عدّاد الكلمات ظاهر في شاشة الملاحظة"
-else
-  echo "WORDS_PROOF FAIL: عدّاد الكلمات مش ظاهر"
-fi
+# العدّاد في آخر شاشة الإضافة تحت ٧ حقول — خارج الشاشة، فالشجرة مابتشوفهوش هناك.
+# بنقيسه في وضع التعديل (اللي كل الحقول فيه بتطلع في الشاشة) — نفس اللي اللقطة بتوريه.
+echo "WORDS_PROOF: بيتقاس في وضع التعديل (شوف تحت)"
 tap_text "حفظ"; sleep 3
 shot ui_note_saved
 # «للسلة» مابيبانش غير في وضع التعديل. بندخل على الملاحظة اللي اتكتبت من الراوت
@@ -370,6 +368,11 @@ if [ -n "$NOTE_ID" ]; then
     echo "TRASH_LABEL_PROOF PASS: «للسلة» ظاهر في وضع التعديل"
   else
     echo "TRASH_LABEL_PROOF FAIL: «للسلة» مش ظاهر في وضع التعديل"
+  fi
+  if [ -f /tmp/kbe.xml ] && grep -q 'كلمات' /tmp/kbe.xml; then
+    echo "WORDS_PROOF PASS: عدّاد الكلمات ظاهر في وضع التعديل"
+  else
+    echo "WORDS_PROOF FAIL: عدّاد الكلمات مش ظاهر في وضع التعديل"
   fi
   tap_text "إلغاء"; sleep 2
   shot ui_note_after_cancel
