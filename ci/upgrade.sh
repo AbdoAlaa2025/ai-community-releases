@@ -95,6 +95,7 @@ direct_route() {
 # مش في نفس المكان في كل شاشة، فبنجرب المكانين وبنأكد بظهور أول حقل في شاشة التحرير.
 tap_empty_state_add() {
   local verify="$1" tag="${2:-x}"
+  adb logcat -c >/dev/null 2>&1
   adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 309 / 1000)); sleep 3
   shot "ui_${tag}_after_309"
   adb shell uiautomator dump /sdcard/a309.xml >/dev/null 2>&1; adb pull /sdcard/a309.xml "./tap309_${tag}.xml" >/dev/null 2>&1
@@ -106,6 +107,13 @@ tap_empty_state_add() {
   if wait_text "$verify" 6 >/dev/null 2>&1; then echo "دوسة «إضافة» وصلت (402)"; return 0; fi
   echo "FAIL: الدوسة على «إضافة» ماجابتش شاشة التحرير (شافت «$verify»؟ لأ)"
   return 1
+}
+
+# سجل التطبيق وقت الدوسات: بيقول بالظبط هل الانتقال حصل، وهل شاشة التحرير لقت
+# الموديول ولا لأ — بدل التخمين من الشجرة.
+dump_nav_log() {
+  adb logcat -d -t 800 2>/dev/null | grep -aiE "AICNAV|AndroidRuntime|FATAL|Exception" > "logcat_$1.txt" 2>/dev/null || true
+  echo "logcat_$1.txt: $(wc -l < "logcat_$1.txt" 2>/dev/null || echo 0) سطر"
 }
 
 shot() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1; adb pull "/sdcard/$1.png" "$1.png" >/dev/null 2>&1; echo "shot $1"; }
@@ -380,7 +388,7 @@ for T in events family expenses shopping_lists; do
     # فالراوت المباشر `edit:shopping_lists:` مابيلاقيهوش وبيرجع فورًا (شوفناها في
     # رن 52930118157: الشاشة طلعت الرئيسية). فبندخل من القايمة → «إضافة» زي المستخدم.
     adb shell am start -n "$PKG/.MainActivity" --es screen shopping >/dev/null 2>&1; sleep 4
-    tap_empty_state_add "اسم القائمة" shopping_lists
+    tap_empty_state_add "اسم القائمة" shopping_lists; dump_nav_log shopping_lists
   else
     direct_route "edit:$T:"
   fi
@@ -424,7 +432,7 @@ adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen shopping >/dev/null 2>&1; sleep 4
 wait_text "Checkshopping_lists" 10 >/dev/null
 tap_text "Checkshopping_lists"; sleep 3
-tap_empty_state_add "العنصر" shopping_items
+tap_empty_state_add "العنصر" shopping_items; dump_nav_log shopping_items
 shot ui_shopping_items_editor
 adb pull "$DB" /tmp/pre_items.db >/dev/null 2>&1
 BEFORE_I=$(python3 - /tmp/pre_items.db <<'PY'

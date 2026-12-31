@@ -101,6 +101,7 @@ jobs:
             *.png
             nav_*.xml
             tap*_*.xml
+            logcat_*.txt
             old_app_logcat.txt
             sha.txt
             db_before.db
