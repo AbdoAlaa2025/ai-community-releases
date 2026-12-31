@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.png
+*.xml
+*.db
+old.apk
+new.apk
