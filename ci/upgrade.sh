@@ -94,11 +94,15 @@ direct_route() {
 # الملاحظات وقوائم المشتريات). بنضرب مكان زرار «إضافة» بالإحداثيات — والزرار
 # مش في نفس المكان في كل شاشة، فبنجرب المكانين وبنأكد بظهور أول حقل في شاشة التحرير.
 tap_empty_state_add() {
-  local verify="$1"
+  local verify="$1" tag="${2:-x}"
   adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 309 / 1000)); sleep 3
+  shot "ui_${tag}_after_309"
+  adb shell uiautomator dump /sdcard/a309.xml >/dev/null 2>&1; adb pull /sdcard/a309.xml "./tap309_${tag}.xml" >/dev/null 2>&1
   if wait_text "$verify" 4 >/dev/null 2>&1; then echo "دوسة «إضافة» وصلت (309)"; return 0; fi
   echo "الدوسة على 309 ماجابتش شاشة التحرير — بنجرب 402"
   adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 402 / 1000)); sleep 3
+  shot "ui_${tag}_after_402"
+  adb shell uiautomator dump /sdcard/a402.xml >/dev/null 2>&1; adb pull /sdcard/a402.xml "./tap402_${tag}.xml" >/dev/null 2>&1
   if wait_text "$verify" 6 >/dev/null 2>&1; then echo "دوسة «إضافة» وصلت (402)"; return 0; fi
   echo "FAIL: الدوسة على «إضافة» ماجابتش شاشة التحرير (شافت «$verify»؟ لأ)"
   return 1
@@ -376,7 +380,7 @@ for T in events family expenses shopping_lists; do
     # فالراوت المباشر `edit:shopping_lists:` مابيلاقيهوش وبيرجع فورًا (شوفناها في
     # رن 52930118157: الشاشة طلعت الرئيسية). فبندخل من القايمة → «إضافة» زي المستخدم.
     adb shell am start -n "$PKG/.MainActivity" --es screen shopping >/dev/null 2>&1; sleep 4
-    tap_empty_state_add "اسم القائمة"
+    tap_empty_state_add "اسم القائمة" shopping_lists
   else
     direct_route "edit:$T:"
   fi
@@ -420,7 +424,7 @@ adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen shopping >/dev/null 2>&1; sleep 4
 wait_text "Checkshopping_lists" 10 >/dev/null
 tap_text "Checkshopping_lists"; sleep 3
-tap_empty_state_add "العنصر"
+tap_empty_state_add "العنصر" shopping_items
 shot ui_shopping_items_editor
 adb pull "$DB" /tmp/pre_items.db >/dev/null 2>&1
 BEFORE_I=$(python3 - /tmp/pre_items.db <<'PY'
