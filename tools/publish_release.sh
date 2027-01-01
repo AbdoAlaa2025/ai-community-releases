@@ -118,7 +118,14 @@ for i in $(seq 1 24); do
   sleep 10
 done
 if [ "$OK" != "1" ]; then
-  echo "!! الفيد العام مابيقولش vc$VC بعد النشر — لازم يتصلح"
+  # فشل تحديث الفيد بعد رفع الإصدار = إصدار ظاهر للناس وفيد بيقول حاجة تانية.
+  # بنرجّع الإصدار draft على طول عشان مايفضلش منشور بفيد متأخر.
+  echo "!! الفيد العام مابيقولش vc$VC — برجّع الإصدار $TAG لـdraft"
+  RID="$(curl -fsS -H "Authorization: token $TOKEN" "https://api.github.com/repos/$REPO/releases/tags/$TAG" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))" 2>/dev/null || true)"
+  if [ -n "$RID" ]; then
+    curl -fsS -X PATCH -H "Authorization: token $TOKEN" -H "Content-Type: application/json" \
+      -d '{"draft":true}' "https://api.github.com/repos/$REPO/releases/$RID" >/dev/null && echo "== الإصدار رجع draft ($RID)"
+  fi
   exit 21
 fi
 echo "== الفيد العام بيقول vc$VC: PASS"
