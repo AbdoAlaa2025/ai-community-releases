@@ -37,6 +37,17 @@ dismiss_anr() {
 
 # التطبيق ممكن يفتح على شاشة الترحيب، أو يبقى فيه دايلوج ANR فوقه، أو ياخد وقت.
 # بندور لحد ٤٠ ثانية على شاشة معروفة بدل ما نفترض إن أول ضغطة نجحت.
+# ضغطة مع تمرير: بعض الصفوف تحت الشاشة (زي مجموعة الخصوصية في تاب «أنا»).
+tap_scroll() {
+  local t="$1" i
+  tap_text "$t" 2>/dev/null && return 0
+  for i in 1 2 3; do
+    adb shell input swipe 360 1200 360 600 300 >/dev/null 2>&1; sleep 2
+    tap_text "$t" 2>/dev/null && return 0
+  done
+  return 1
+}
+
 wait_app_ready() {
   local i
   for i in $(seq 1 14); do
@@ -231,14 +242,10 @@ main() {
   adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 5
   dismiss_anr
   wait_app_ready || info "التطبيق مافتحش على شاشة معروفة قبل لقطة النسخ الاحتياطي"
-  if tap_text "أنا"; then
-    tap_text "الخصوصية والنسخ الاحتياطي"
+  if tap_scroll "أنا"; then
+    tap_scroll "الخصوصية والنسخ الاحتياطي" || info "مجموعة الخصوصية مش موجودة في تاب أنا"
     sleep 2
-    if ! tap_text "النسخ الاحتياطي والاستيراد"; then
-      # الصف ممكن يكون تحت الشاشة في مجموعة فيها ٤ بنود
-      adb shell input swipe 360 1200 360 500 300 >/dev/null 2>&1; sleep 2
-    fi
-    if tap_text "النسخ الاحتياطي والاستيراد"; then
+    if tap_scroll "النسخ الاحتياطي والاستيراد"; then
       sleep 3
       adb shell wm size 1440x3200 >/dev/null 2>&1; sleep 3
       shot backup-screen
