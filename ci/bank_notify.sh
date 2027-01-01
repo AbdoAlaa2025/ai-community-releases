@@ -91,8 +91,9 @@ main() {
   # الإذن: من غير كده الخدمة مش هتتربط أصلًا
   adb shell cmd notification allow_listener "$SVC" >/dev/null 2>&1 || true
   GRANTED=$(adb shell settings get secure enabled_notification_listeners | tr -d '\r')
+  # أندرويد بيكتب المكوّن أحيانًا مختصر (pkg/.Service) وأحيانًا كامل، فبنقارن بالحزمة.
   case "$GRANTED" in
-    *"$SVC"*) ok "إذن قراءة الإشعارات مفعّل" ;;
+    *"$PKG"*) ok "إذن قراءة الإشعارات مفعّل" ;;
     *) bad "الإذن مش مفعّل: $GRANTED" ;;
   esac
 
@@ -122,6 +123,14 @@ main() {
   adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
   sleep 5
   dump nav-1-home.xml; shot nav-1-home
+  # شاشة الترحيب: ٣ خطوات (لغة ← اسم ← وضع). من غيرها مفيش شريط تنقل أصلًا.
+  for step in "يلا نبدأ" "تخطي" "الوضع العادي"; do
+    if grep -q "text=\"[^\"]*${step}" nav-1-home.xml 2>/dev/null || has_text "$step"; then
+      tap_text "$step" && info "شاشة الترحيب: $step"
+      sleep 2
+    fi
+  done
+  dump nav-1b-after-onboard.xml; shot nav-1b-after-onboard
   if tap_text "أنا"; then ok "زر «أنا» اتفتح"; else bad "زر «أنا» مش موجود"; dump nav-2-fail.xml; fi
   sleep 2; dump nav-2-me.xml; shot nav-2-me
   if tap_text "الخصوصية والنسخ الاحتياطي"; then ok "مجموعة الخصوصية اتفتحت"; else bad "مجموعة «الخصوصية والنسخ الاحتياطي» مش موجودة"; fi
