@@ -235,7 +235,7 @@ shot home_reports
 # ---- فحص شريط التنقل: آخر عنصر في كل شاشة لازم يبان كامل فوقه ----
 echo "== 6) فحص شريط التنقل"
 : > nav_report.txt
-for s in home sections library settings chat history tasks notes backup shopping family docs reports search; do
+for s in home sections library settings chat history tasks notes backup shopping family docs reports search homesync; do
   adb shell am force-stop "$PKG"; sleep 1
   adb shell am start -n "$PKG/.MainActivity" --es screen "$s" >/dev/null 2>&1; sleep 4
   for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 540 1500 540 500 250; sleep 1; done
