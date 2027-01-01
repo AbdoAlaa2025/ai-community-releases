@@ -230,6 +230,10 @@ main() {
   if tap_text "أنا"; then
     tap_text "الخصوصية والنسخ الاحتياطي"
     sleep 2
+    if ! tap_text "النسخ الاحتياطي والاستيراد"; then
+      # الصف ممكن يكون تحت الشاشة في مجموعة فيها ٤ بنود
+      adb shell input swipe 360 1200 360 500 300 >/dev/null 2>&1; sleep 2
+    fi
     if tap_text "النسخ الاحتياطي والاستيراد"; then
       sleep 3
       adb shell wm size 1440x3200 >/dev/null 2>&1; sleep 3
