@@ -23,6 +23,18 @@ info() { echo "· $*"; }
 dump() { adb shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; adb pull /sdcard/d.xml "$1" >/dev/null 2>&1; }
 shot() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1; adb pull "/sdcard/$1.png" "$1.png" >/dev/null 2>&1; echo "shot $1"; }
 
+# دايلوج ANR بيقف فوق كل حاجة وبيلخبط أي dump — بنقفله بـ«Wait» ونكمل.
+dismiss_anr() {
+  local i
+  for i in 1 2 3; do
+    dump /tmp/anr.xml
+    grep -q "isn't responding\|مش بيستجيب" /tmp/anr.xml 2>/dev/null || return 0
+    xy=$(python3 ci/ui_find.py /tmp/anr.xml "Wait" tap 2>/dev/null) && adb shell input tap $xy
+    sleep 2
+  done
+  return 0
+}
+
 tap_text() {
   local t=$1 i xy
   for i in 1 2 3 4 5 6; do
@@ -80,8 +92,8 @@ main() {
   adb wait-for-device
   # دايالوج «Viewing full screen» بيتصور بدل شاشة التطبيق لو ظهر
   adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
-  adb shell wm size 720x1604 >/dev/null 2>&1 || true
-  adb shell wm density 320 >/dev/null 2>&1 || true
+  # ممنوع نغيّر مقاس الشاشة: لما اتغيّر، الـLauncher عمل ANR ودايلوج
+  # «Pixel Launcher isn't responding» قعد فوق كل شاشة، فالتنقل كله فشل.
 
   adb install -r -g app.apk >/tmp/i1.log 2>&1 && ok "التطبيق اتنصب" || { bad "نصب التطبيق فشل"; cat /tmp/i1.log; exit 1; }
   build_fake_bank || exit 1
@@ -122,6 +134,7 @@ main() {
   # ٥) الشاشة: الاقتراحات لازم تبان
   adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
   sleep 5
+  dismiss_anr
   dump nav-1-home.xml; shot nav-1-home
   # شاشة الترحيب: ٣ خطوات (لغة ← اسم ← وضع). من غيرها مفيش شريط تنقل أصلًا.
   for step in "يلا نبدأ" "تخطي" "الوضع العادي"; do
@@ -131,12 +144,12 @@ main() {
     fi
   done
   dump nav-1b-after-onboard.xml; shot nav-1b-after-onboard
-  if tap_text "أنا"; then ok "زر «أنا» اتفتح"; else bad "زر «أنا» مش موجود"; dump nav-2-fail.xml; fi
+  if dismiss_anr; tap_text "أنا"; then ok "زر «أنا» اتفتح"; else bad "زر «أنا» مش موجود"; dump nav-2-fail.xml; fi
   sleep 2; dump nav-2-me.xml; shot nav-2-me
-  if tap_text "الخصوصية والنسخ الاحتياطي"; then ok "مجموعة الخصوصية اتفتحت"; else bad "مجموعة «الخصوصية والنسخ الاحتياطي» مش موجودة"; fi
+  if dismiss_anr; tap_text "الخصوصية والنسخ الاحتياطي"; then ok "مجموعة الخصوصية اتفتحت"; else bad "مجموعة «الخصوصية والنسخ الاحتياطي» مش موجودة"; fi
   sleep 2; dump nav-3-group.xml; shot nav-3-group
   # الصف ممكن يكون تحت الشاشة — بنمرّر ونحاول تاني
-  if ! tap_text "مصروفك بيتسجل لوحده"; then
+  if ! dismiss_anr; tap_text "مصروفك بيتسجل لوحده"; then
     adb shell input swipe 360 1200 360 500 300 >/dev/null 2>&1; sleep 2
     tap_text "مصروفك بيتسجل لوحده" || bad "صف «مصروفك بيتسجل لوحده» مش موجود في الإعدادات"
   fi
