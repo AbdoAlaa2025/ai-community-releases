@@ -51,6 +51,10 @@ pull_db() {
   sleep 2
   adb -s "$1" wait-for-device
   adb -s "$1" pull "/data/data/$PKG/databases/aic_main.db" "$2" >/dev/null 2>&1
+  # القاعدة في وضع WAL: الكتابات الأخيرة بتفضل في -wal لحد الـcheckpoint، وسحب
+  # الملف لوحده بيقرا نسخة قديمة (ده اللي خلّى عدّاد المحاولات يبان ٢ بدل ٦).
+  adb -s "$1" pull "/data/data/$PKG/databases/aic_main.db-wal" "$2-wal" >/dev/null 2>&1 || true
+  adb -s "$1" pull "/data/data/$PKG/databases/aic_main.db-shm" "$2-shm" >/dev/null 2>&1 || true
   [ -s "$2" ] || return 1
   return 0
 }
