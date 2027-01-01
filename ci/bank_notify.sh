@@ -35,6 +35,23 @@ dismiss_anr() {
   return 0
 }
 
+# التطبيق ممكن يفتح على شاشة الترحيب، أو يبقى فيه دايلوج ANR فوقه، أو ياخد وقت.
+# بندور لحد ٤٠ ثانية على شاشة معروفة بدل ما نفترض إن أول ضغطة نجحت.
+wait_app_ready() {
+  local i
+  for i in $(seq 1 14); do
+    dismiss_anr
+    dump /tmp/ready.xml
+    grep -q 'text="[^"]*\(أنا\|اليوم\|مكتبتي\|المساعد\)"' /tmp/ready.xml 2>/dev/null && return 0
+    tap_text "يلا نبدأ" 2>/dev/null && { sleep 2; continue; }
+    tap_text "تخطي" 2>/dev/null && { sleep 2; continue; }
+    tap_text "الوضع العادي" 2>/dev/null && { sleep 3; continue; }
+    sleep 2
+  done
+  dump nav-0-notready.xml; shot nav-0-notready
+  return 1
+}
+
 tap_text() {
   local t=$1 i xy
   for i in 1 2 3 4 5 6; do
@@ -143,15 +160,8 @@ main() {
   # ٥) الشاشة: الاقتراحات لازم تبان
   adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
   sleep 5
-  dismiss_anr
+  if wait_app_ready; then ok "التطبيق فتح على شاشة معروفة"; else bad "التطبيق مافتحش على شاشة معروفة في ٤٠ ثانية"; fi
   dump nav-1-home.xml; shot nav-1-home
-  # شاشة الترحيب: ٣ خطوات (لغة ← اسم ← وضع). من غيرها مفيش شريط تنقل أصلًا.
-  for step in "يلا نبدأ" "تخطي" "الوضع العادي"; do
-    if grep -q "text=\"[^\"]*${step}" nav-1-home.xml 2>/dev/null || has_text "$step"; then
-      tap_text "$step" && info "شاشة الترحيب: $step"
-      sleep 2
-    fi
-  done
   dump nav-1b-after-onboard.xml; shot nav-1b-after-onboard
   if dismiss_anr; tap_text "أنا"; then
     ok "زر «أنا» اتفتح"
