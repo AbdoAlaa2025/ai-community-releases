@@ -22,9 +22,10 @@ echo "== بوابة الفيد: الفيد العام لازم يطابق الن
 # الفيد اللي التطبيق بيقراه لازم يقول نفس رقم النسخة، وإلا اللي بينزّل بياخد
 # نسخة قديمة ومحدش هيشوف تحديث. المقارنة بالرقم اللي جوه الملف، مش بكود 200.
 FEED_OK=0
+# pages.dev مش في القائمة: التطبيق بقى مايقراهوش (كان بيرجّع نسخة أقدم بـ١٨ إصدار)،
+# وبوابة تفشل بسبب مصدر اتشال = بوابة بتعطّل الشغل على الفاضي.
 for U in "https://raw.githubusercontent.com/AbdoAlaa2025/ai-community-releases/main/site/version.json" \
-         "https://cdn.jsdelivr.net/gh/AbdoAlaa2025/ai-community-releases@main/site/version.json" \
-         "https://aicommunity-updates.pages.dev/version.json"; do
+         "https://cdn.jsdelivr.net/gh/AbdoAlaa2025/ai-community-releases@main/site/version.json"; do
   VC_FEED="$(curl -fsS --max-time 20 "$U" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('versionCode',''))" 2>/dev/null || true)"
   echo "   $U → versionCode=${VC_FEED:-غير مقروء}"
   if [ -n "$VC_FEED" ] && [ "$VC_FEED" = "$VC" ]; then FEED_OK=1; fi
