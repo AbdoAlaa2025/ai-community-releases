@@ -102,11 +102,17 @@ main() {
 
   # الإذن: من غير كده الخدمة مش هتتربط أصلًا
   adb shell cmd notification allow_listener "$SVC" >/dev/null 2>&1 || true
-  GRANTED=$(adb shell settings get secure enabled_notification_listeners | tr -d '\r')
   # أندرويد بيكتب المكوّن أحيانًا مختصر (pkg/.Service) وأحيانًا كامل، فبنقارن بالحزمة.
+  # والكتابة في الإعدادات مش فورية، فبنستنى لحد ١٥ ثانية قبل ما نقول إنها فشلت.
+  GRANTED=""
+  for i in $(seq 1 15); do
+    GRANTED=$(adb shell settings get secure enabled_notification_listeners | tr -d '\r')
+    case "$GRANTED" in *"$PKG"*) break ;; esac
+    sleep 1
+  done
   case "$GRANTED" in
     *"$PKG"*) ok "إذن قراءة الإشعارات مفعّل" ;;
-    *) bad "الإذن مش مفعّل: $GRANTED" ;;
+    *) bad "الإذن مش مفعّل بعد ١٥ ثانية: $GRANTED" ;;
   esac
 
   # التطبيق لازم يشتغل مرة عشان الخدمة تبدأ
@@ -147,7 +153,16 @@ main() {
     fi
   done
   dump nav-1b-after-onboard.xml; shot nav-1b-after-onboard
-  if dismiss_anr; tap_text "أنا"; then ok "زر «أنا» اتفتح"; else bad "زر «أنا» مش موجود"; dump nav-2-fail.xml; fi
+  if dismiss_anr; tap_text "أنا"; then
+    ok "زر «أنا» اتفتح"
+  else
+    # ممكن التطبيق لسه على شاشة الترحيب أو فيه دايلوج — بنرجع ونحاول تاني
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 2
+    dismiss_anr
+    if tap_text "يلا نبدأ"; then sleep 2; tap_text "تخطي"; sleep 2; tap_text "الوضع العادي"; sleep 3; fi
+    if dismiss_anr; tap_text "أنا"; then ok "زر «أنا» اتفتح (من المحاولة التانية)"
+    else bad "زر «أنا» مش موجود"; dump nav-2-fail.xml; shot nav-2-fail; fi
+  fi
   sleep 2; dump nav-2-me.xml; shot nav-2-me
   if dismiss_anr; tap_text "الخصوصية والنسخ الاحتياطي"; then ok "مجموعة الخصوصية اتفتحت"; else bad "مجموعة «الخصوصية والنسخ الاحتياطي» مش موجودة"; fi
   sleep 2; dump nav-3-group.xml; shot nav-3-group
