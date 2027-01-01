@@ -120,11 +120,19 @@ main() {
 
   # ٥) الشاشة: الاقتراحات لازم تبان
   adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
-  sleep 4
-  tap_text "أنا" || info "زر «أنا» مش موجود في الـdump"
-  tap_text "الخصوصية والنسخ الاحتياطي" || info "مجموعة الخصوصية مش موجودة"
-  tap_text "مصروفك بيتسجل لوحده" || bad "صف «مصروفك بيتسجل لوحده» مش موجود في الإعدادات"
+  sleep 5
+  dump nav-1-home.xml; shot nav-1-home
+  if tap_text "أنا"; then ok "زر «أنا» اتفتح"; else bad "زر «أنا» مش موجود"; dump nav-2-fail.xml; fi
+  sleep 2; dump nav-2-me.xml; shot nav-2-me
+  if tap_text "الخصوصية والنسخ الاحتياطي"; then ok "مجموعة الخصوصية اتفتحت"; else bad "مجموعة «الخصوصية والنسخ الاحتياطي» مش موجودة"; fi
+  sleep 2; dump nav-3-group.xml; shot nav-3-group
+  # الصف ممكن يكون تحت الشاشة — بنمرّر ونحاول تاني
+  if ! tap_text "مصروفك بيتسجل لوحده"; then
+    adb shell input swipe 360 1200 360 500 300 >/dev/null 2>&1; sleep 2
+    tap_text "مصروفك بيتسجل لوحده" || bad "صف «مصروفك بيتسجل لوحده» مش موجود في الإعدادات"
+  fi
   sleep 3
+  dump nav-4-review.xml
   shot bank-review
   if has_text "اقتراحات محتاجة مراجعة"; then ok "شاشة المراجعة ظاهرة"; else bad "شاشة المراجعة مش ظاهرة"; fi
   if has_text "٢٥٠"; then ok "المبلغ ٢٥٠ ظاهر على الشاشة"; else info "المبلغ مش ظاهر بالنص ده (شوف اللقطة)"; fi
