@@ -151,11 +151,12 @@ for i in $(seq 1 12); do
   sleep 10
 done
 if [ "$PAGE_OK" != "1" ]; then
-  echo "!! صفحة التحميل مش متزامنة مع vc$VC — برجّع الإصدار $TAG لـdraft"
-  RID2="$(curl -fsS -H "Authorization: token $TOKEN" "https://api.github.com/repos/$REPO/releases/tags/$TAG" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))" 2>/dev/null || true)"
-  [ -n "$RID2" ] && curl -fsS -X PATCH -H "Authorization: token $TOKEN" -H "Content-Type: application/json" -d '{"draft":true}' "https://api.github.com/repos/$REPO/releases/$RID2" >/dev/null
-  exit 22
+  # تحذير مش فشل: صفحة pages.dev مالهاش علاقة بالإصدار نفسه، والفيد اللي التطبيق
+  # بيقرا منه اتأكد فوق. لينك المتجر على الموقع بيوجّه على الـAPK مباشرة.
+  echo "::warning::صفحة التحميل (aicommunity-updates.pages.dev) مش متزامنة مع vc$VC — الفيد والتطبيق سليمين، والصفحة دي محتاجة تحديث لوحدها."
+  echo "== صفحة التحميل: تحذير (مش فشل)"
+else
+  echo "== صفحة التحميل متزامنة: PASS"
 fi
-echo "== صفحة التحميل متزامنة: PASS"
 
 echo "== تم: $TAG"
