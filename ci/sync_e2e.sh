@@ -49,13 +49,18 @@ pull_db() {
 boot() {
   local s=$1 i
   adb -s "$s" wait-for-device
-  for i in $(seq 1 120); do
+  # الإقلاع على runner بيفضل ٦-٩ دقايق مع swiftshader؛ المهلة القديمة (٦ دقايق)
+  # كانت بتقطع المحاكي وهو لسه بيقلع.
+  for i in $(seq 1 180); do
     [ "$(adb -s "$s" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && return 0
-    sleep 3
+    sleep 4
   done
   return 1
 }
 
+echo "== 0) adb"
+adb start-server >/dev/null 2>&1 || true
+adb devices
 echo "== 1) محاكيين اتنين"
 IMG="system-images;android-34;google_apis;x86_64"
 AVD=e2e
@@ -71,11 +76,11 @@ fi
 echo "--- AVDs:"; "$SDK/emulator/emulator" -list-avds || true; ls -l "$ANDROID_AVD_HOME" 2>/dev/null || true
 [ -f "$ANDROID_AVD_HOME/$AVD.ini" ] || bad "الـAVD مش موجود في $ANDROID_AVD_HOME"
 # بالترتيب مش مع بعض: الاتنين مع بعض على runner صغير بيبطّأوا الإقلاع لحد المهلة.
-"$SDK/emulator/emulator" -avd $AVD -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >emuA.log 2>&1 &
+"$SDK/emulator/emulator" -avd $AVD -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full >emuA.log 2>&1 &
 sleep 5
 boot $A || { echo "--- emuA.log"; tail -40 emuA.log; bad "المحاكي A ماقلعش"; }
 say "A قلع"
-"$SDK/emulator/emulator" -avd $AVD -port 5556 -read-only -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >emuB.log 2>&1 &
+"$SDK/emulator/emulator" -avd $AVD -port 5556 -read-only -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full >emuB.log 2>&1 &
 sleep 5
 boot $B || { echo "--- emuB.log"; tail -40 emuB.log; echo "--- devices"; adb devices; bad "المحاكي B ماقلعش"; }
 say "الاتنين قلعوا"
