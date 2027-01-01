@@ -97,22 +97,30 @@ git -c user.email=dev@aladdin-adv.local -c user.name="AI Community" commit -qam 
 git push -q origin main || { echo "!! مش قادر أرفع الفيد"; exit 20; }
 
 echo "== التحقق من الفيد العام بعد الرفع (لحد ١٢ محاولة)"
+# بصمة الـAPK اللي بننشرها — الفيد لازم يقول نفس النسخة **ونفس البصمة**،
+# مش بس versionCode: فيد بيقول 185 وبيوّدي لملف تاني = المستخدم بينزّل حاجة مش اللي اتفحصت.
+SHA_BUILT="$(sha256sum "$APK" | cut -d' ' -f1)"
+echo "== بصمة الـAPK المنشور: $SHA_BUILT"
 OK=0
 for i in $(seq 1 24); do
   for U in "https://raw.githubusercontent.com/AbdoAlaa2025/ai-community-releases/main/site/version.json" \
            "https://cdn.jsdelivr.net/gh/AbdoAlaa2025/ai-community-releases@main/site/version.json"; do
-    V="$(curl -fsS --max-time 20 "$U" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('versionCode',''))" 2>/dev/null || true)"
-    echo "   محاولة $i: $U → versionCode=${V:-غير مقروء}"
-    [ "$V" = "$VC" ] && OK=1
+    J="$(curl -fsS --max-time 20 "$U" 2>/dev/null || true)"
+    V="$(printf '%s' "$J" | python3 -c "import json,sys;print(json.load(sys.stdin).get('versionCode',''))" 2>/dev/null || true)"
+    S="$(printf '%s' "$J" | python3 -c "import json,sys;print((json.load(sys.stdin).get('sha256') or '').lower())" 2>/dev/null || true)"
+    echo "   محاولة $i: $U → versionCode=${V:-غير مقروء} sha=${S:-غير مقروء}"
+    # المطابقة لازم تكون للاتنين: النسخة والبصمة
+    [ "$V" = "$VC" ] && [ "$S" = "$SHA_BUILT" ] && OK=1
   done
   # المصدر الرسمي هو الملف في الريبو؛ الـCDN بيتأخر دقايق. بنقبل الملف من الـAPI
   # كإثبات إن الفيد اتحدّث، والـCDN بيتابع لوحده.
   if [ "$OK" != "1" ]; then
     VAPI="$(curl -fsS --max-time 20 -H "Authorization: token $TOKEN" \
       "https://api.github.com/repos/$REPO/contents/site/version.json?ref=main" 2>/dev/null \
-      | python3 -c "import json,sys,base64;print(json.loads(base64.b64decode(json.load(sys.stdin)['content']).decode())['versionCode'])" 2>/dev/null || true)"
+      | python3 -c "import json,sys,base64;d=json.loads(base64.b64decode(json.load(sys.stdin)['content']).decode());print(d.get('versionCode',''),(d.get('sha256') or '').lower())" 2>/dev/null || true)"
+    read -r VAPI SAPI <<< "$VAPI"
     echo "   محاولة $i: الملف في الريبو → versionCode=${VAPI:-غير مقروء}"
-    [ "$VAPI" = "$VC" ] && OK=1
+    [ "$VAPI" = "$VC" ] && [ "$SAPI" = "$SHA_BUILT" ] && OK=1
   fi
   [ "$OK" = "1" ] && break
   sleep 10
