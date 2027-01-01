@@ -49,11 +49,10 @@ pull_db() {
 boot() {
   local s=$1 i
   adb -s "$s" wait-for-device
-  # الإقلاع على runner بيفضل ٦-٩ دقايق مع swiftshader؛ المهلة القديمة (٦ دقايق)
-  # كانت بتقطع المحاكي وهو لسه بيقلع.
-  for i in $(seq 1 180); do
+  # صورة aosp_atd بتقلع في دقيقة-دقيقتين؛ المهلة واسعة عشان أي بطء مش يقطع الفحص.
+  for i in $(seq 1 120); do
     [ "$(adb -s "$s" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && return 0
-    sleep 4
+    sleep 3
   done
   return 1
 }

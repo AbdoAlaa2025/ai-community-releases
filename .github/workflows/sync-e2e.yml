@@ -16,7 +16,7 @@ permissions:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: نزّل الـAPK
@@ -39,7 +39,9 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          # aosp_atd = صورة اختبارات خفيفة بتقلع في دقيقة تقريبًا بدل ٦-٩ دقايق.
+          # مع محاكيين اتنين الفرق ده هو الفرق بين إن الرن يخلص أو يتقطع.
+          target: aosp_atd
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
