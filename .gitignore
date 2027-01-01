@@ -5,3 +5,6 @@ __pycache__/
 *.db
 old.apk
 new.apk
+
+# مانيفست تطبيق البنك الوهمي لازم يتحفظ (قاعدة *.xml كانت بتشيله)
+!ci/fake_bank/AndroidManifest.xml
