@@ -73,6 +73,9 @@ echo "== اتنشر: https://github.com/$REPO/releases/tag/$TAG"
 
 echo "== تحديث الفيد العام للنسخة الجديدة"
 cd "$(dirname "$0")/.."
+# المتغيّرات لازم تبقى مُصدَّرة: python بيقراها من البيئة، ولو مش مُصدَّرة بيقع
+# بـKeyError بعد ما الإصدار يكون اتنشر خلاص (حصل فعلًا في أول نشر لـvc184).
+export VERSION VC SIZE SHA
 python3 - <<PYFEED
 import json, os, datetime
 p = "site/version.json"
@@ -95,13 +98,22 @@ git push -q origin main || { echo "!! مش قادر أرفع الفيد"; exit 2
 
 echo "== التحقق من الفيد العام بعد الرفع (لحد ١٢ محاولة)"
 OK=0
-for i in $(seq 1 12); do
+for i in $(seq 1 24); do
   for U in "https://raw.githubusercontent.com/AbdoAlaa2025/ai-community-releases/main/site/version.json" \
            "https://cdn.jsdelivr.net/gh/AbdoAlaa2025/ai-community-releases@main/site/version.json"; do
     V="$(curl -fsS --max-time 20 "$U" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('versionCode',''))" 2>/dev/null || true)"
     echo "   محاولة $i: $U → versionCode=${V:-غير مقروء}"
     [ "$V" = "$VC" ] && OK=1
   done
+  # المصدر الرسمي هو الملف في الريبو؛ الـCDN بيتأخر دقايق. بنقبل الملف من الـAPI
+  # كإثبات إن الفيد اتحدّث، والـCDN بيتابع لوحده.
+  if [ "$OK" != "1" ]; then
+    VAPI="$(curl -fsS --max-time 20 -H "Authorization: token $TOKEN" \
+      "https://api.github.com/repos/$REPO/contents/site/version.json?ref=main" 2>/dev/null \
+      | python3 -c "import json,sys,base64;print(json.loads(base64.b64decode(json.load(sys.stdin)['content']).decode())['versionCode'])" 2>/dev/null || true)"
+    echo "   محاولة $i: الملف في الريبو → versionCode=${VAPI:-غير مقروء}"
+    [ "$VAPI" = "$VC" ] && OK=1
+  fi
   [ "$OK" = "1" ] && break
   sleep 10
 done
