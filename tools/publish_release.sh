@@ -20,6 +20,15 @@ bash tools/emu_gate.sh "$APK" "$VERSION" "$VC"
 
 SHA="$(sha256sum "$APK" | cut -d' ' -f1)"
 SIZE="$(stat -c %s "$APK")"
+
+# DRY_RUN=1 بيوقف بعد البوابة وقبل أي إنشاء إصدار: بيوريك نفس سطور اللوج
+# اللي هتطلع في النشر الحقيقي، من غير ما ينشر حاجة.
+if [ "${DRY_RUN:-0}" = "1" ]; then
+  echo "== بوابة المحاكي: PASS — البوابة اللي في مسار النشر شغالة (دي سطورها فوق)"
+  echo "== DRY RUN: كان هينشر $TAG · $NAME · $SIZE بايت · $SHA — ومش بنشر"
+  exit 0
+fi
+
 TOKEN="$(cat "$TOKEN_FILE")"
 echo "== النشر: $REPO · $TAG · $NAME · $SIZE بايت · $SHA"
 
