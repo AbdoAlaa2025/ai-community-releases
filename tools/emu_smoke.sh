@@ -48,6 +48,9 @@ adb wait-for-device
 # «الصورة فاضية» على شاشة سليمة. stayon بيخلي الشاشة مولّعة طول الفحص.
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
+# دايلوج نظام «Viewing full screen» بيتصور بدل شاشة التطبيق وبيعدّي أي فحص شكلي.
+# بنقفله من أصله قبل أي لقطة.
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 
@@ -141,7 +144,26 @@ for round in 1 2 3; do
   echo "   قفلت نافذة إذن عند $T (محاولة $round)"
   adb shell input tap $T; sleep 4
 done
-sleep 3
+# لقطة واحدة على أول فريم مش كفاية: أول فتح بعد التعديل بيطلع سودا/فاضية أحيانًا.
+# بنعيد لحد ٦ مرات لحد ما تظهر بصمة شاشة معروفة ونصوص كفاية.
+KNOWN_PROBE="مساعدك في يومك|اتكلم مع المساعد|اختار اللغة|يلا نبدأ|مهامي|اليوم"
+CAP_OK=0
+for round in 1 2 3 4 5 6; do
+  sleep 3
+  shot shot-smoke-home-clean.png
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml ui-smoke-clean.xml >/dev/null 2>&1 || true
+  N="$(grep -o 'text="[^"]*"' ui-smoke-clean.xml 2>/dev/null | grep -v 'text=""' | wc -l)"
+  if [ "$N" -ge 3 ] && grep -qE "$KNOWN_PROBE" ui-smoke-clean.xml 2>/dev/null; then
+    CAP_OK=1
+    echo "   اللقطة طلعت شاشة معروفة في المحاولة $round ($N نص)"
+    break
+  fi
+  echo "   محاولة $round: الشاشة لسه مش معروفة ($N نص) — بنعيد"
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+done
+[ "$CAP_OK" = 1 ] || echo "   تحذير: الشاشة ماتعرفتش بعد ٦ محاولات"
 shot shot-smoke-home-clean.png
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui-smoke-clean.xml >/dev/null 2>&1 || true
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -269,7 +291,7 @@ echo "== ٤) الشاشة دي شاشة التطبيق الحقيقية؟ (بص�
 # البصمة = نص معروف من شاشات التطبيق الحقيقية، ولازم يظهر واحد منه.
 EXPECT="${EMU_EXPECT_SCREEN:-}"
 KNOWN="مساعدك في يومك|اتكلم مع المساعد|اختار اللغة|يلا نبدأ|مهامي|اليوم"
-BAD="Exception|FATAL EXCEPTION|NullPointer|Stack trace|Unhandled|Something went wrong|حدث خطأ|خطأ غير متوقع|توقف التطبيق"
+BAD="Exception|FATAL EXCEPTION|NullPointer|Stack trace|Unhandled|Something went wrong|حدث خطأ|خطأ غير متوقع|توقف التطبيق|Viewing full screen|immersive mode|Got it|System UI"
 SCREEN=""
 SCREEN_OK=0
 if [ -n "$EXPECT" ]; then
