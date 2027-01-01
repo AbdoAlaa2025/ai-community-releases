@@ -149,7 +149,7 @@ main() {
   if dismiss_anr; tap_text "الخصوصية والنسخ الاحتياطي"; then ok "مجموعة الخصوصية اتفتحت"; else bad "مجموعة «الخصوصية والنسخ الاحتياطي» مش موجودة"; fi
   sleep 2; dump nav-3-group.xml; shot nav-3-group
   # الصف ممكن يكون تحت الشاشة — بنمرّر ونحاول تاني
-  if ! dismiss_anr; tap_text "مصروفك بيتسجل لوحده"; then
+  if ! { dismiss_anr; tap_text "مصروفك بيتسجل لوحده"; }; then
     adb shell input swipe 360 1200 360 500 300 >/dev/null 2>&1; sleep 2
     tap_text "مصروفك بيتسجل لوحده" || bad "صف «مصروفك بيتسجل لوحده» مش موجود في الإعدادات"
   fi
