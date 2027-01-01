@@ -18,23 +18,22 @@ NAME="AiCommunity-$VERSION.apk"
 echo "== بوابة المحاكي"
 bash tools/emu_gate.sh "$APK" "$VERSION" "$VC"
 
-echo "== بوابة الفيد: الفيد العام لازم يطابق النسخة اللي بننشرها"
-# الفيد اللي التطبيق بيقراه لازم يقول نفس رقم النسخة، وإلا اللي بينزّل بياخد
-# نسخة قديمة ومحدش هيشوف تحديث. المقارنة بالرقم اللي جوه الملف، مش بكود 200.
-FEED_OK=0
-# pages.dev مش في القائمة: التطبيق بقى مايقراهوش (كان بيرجّع نسخة أقدم بـ١٨ إصدار)،
-# وبوابة تفشل بسبب مصدر اتشال = بوابة بتعطّل الشغل على الفاضي.
+echo "== بوابة الفيد (قبل النشر): الفيد لازم يبقى شغال ومش متجمّد"
+# الفيد مايقدرش يقول النسخة الجديدة قبل ما الإصدار يوجد (اللينك جواه).
+# فقبل النشر بنتأكد إن الفيد مقروء من استضافة حيّة، وبعد النشر بنحدّثه ونتأكد
+# إنه بقى بيقول نفس versionCode — ولو ماتحدّثش، النشر بيفشل بصوت عالي.
+FEED_LIVE=0
 for U in "https://raw.githubusercontent.com/AbdoAlaa2025/ai-community-releases/main/site/version.json" \
          "https://cdn.jsdelivr.net/gh/AbdoAlaa2025/ai-community-releases@main/site/version.json"; do
   VC_FEED="$(curl -fsS --max-time 20 "$U" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('versionCode',''))" 2>/dev/null || true)"
   echo "   $U → versionCode=${VC_FEED:-غير مقروء}"
-  if [ -n "$VC_FEED" ] && [ "$VC_FEED" = "$VC" ]; then FEED_OK=1; fi
+  [ -n "$VC_FEED" ] && FEED_LIVE=1
 done
-if [ "$FEED_OK" != "1" ]; then
-  echo "!! مفيش فيد عام واحد بيقول vc$VC — النشر بيقف (اللي بينزّل هياخد نسخة قديمة)"
+if [ "$FEED_LIVE" != "1" ]; then
+  echo "!! مفيش فيد عام مقروء — النشر بيقف"
   exit 19
 fi
-echo "== بوابة الفيد: PASS"
+echo "== بوابة الفيد: PASS (مقروء)"
 
 SHA="$(sha256sum "$APK" | cut -d' ' -f1)"
 SIZE="$(stat -c %s "$APK")"
@@ -71,3 +70,45 @@ curl -fsS -X POST -H "Authorization: token $TOKEN" -H "Content-Type: application
   --data-binary @"$APK" \
   "https://uploads.github.com/repos/$REPO/releases/$RID/assets?name=$NAME" >/dev/null
 echo "== اتنشر: https://github.com/$REPO/releases/tag/$TAG"
+
+echo "== تحديث الفيد العام للنسخة الجديدة"
+cd "$(dirname "$0")/.."
+python3 - <<PYFEED
+import json, os, datetime
+p = "site/version.json"
+d = json.load(open(p, encoding="utf-8"))
+d["version"] = os.environ["VERSION"]
+d["versionCode"] = int(os.environ["VC"])
+d["date"] = datetime.date.today().isoformat()
+d["sizeBytes"] = int(os.environ["SIZE"])
+d["sizeMB"] = round(int(os.environ["SIZE"]) / 1048576, 2)
+d["sha256"] = os.environ["SHA"]
+base = "https://github.com/AbdoAlaa2025/ai-community-releases/releases/download/v" + os.environ["VERSION"]
+d["apk"] = base + "/AiCommunity-" + os.environ["VERSION"] + ".apk"
+d["apkVersioned"] = d["apk"]
+json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+json.dump(d, open("site/release.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+print("feed written:", d["version"], d["versionCode"])
+PYFEED
+git -c user.email=dev@aladdin-adv.local -c user.name="AI Community" commit -qam "الفيد: $VERSION / vc$VC" || true
+git push -q origin main || { echo "!! مش قادر أرفع الفيد"; exit 20; }
+
+echo "== التحقق من الفيد العام بعد الرفع (لحد ١٢ محاولة)"
+OK=0
+for i in $(seq 1 12); do
+  for U in "https://raw.githubusercontent.com/AbdoAlaa2025/ai-community-releases/main/site/version.json" \
+           "https://cdn.jsdelivr.net/gh/AbdoAlaa2025/ai-community-releases@main/site/version.json"; do
+    V="$(curl -fsS --max-time 20 "$U" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('versionCode',''))" 2>/dev/null || true)"
+    echo "   محاولة $i: $U → versionCode=${V:-غير مقروء}"
+    [ "$V" = "$VC" ] && OK=1
+  done
+  [ "$OK" = "1" ] && break
+  sleep 10
+done
+if [ "$OK" != "1" ]; then
+  echo "!! الفيد العام مابيقولش vc$VC بعد النشر — لازم يتصلح"
+  exit 21
+fi
+echo "== الفيد العام بيقول vc$VC: PASS"
+
+echo "== تم: $TAG"
