@@ -156,6 +156,40 @@ if [ -n "$OTHER" ]; then echo "MDNS_DISCOVERY PASS ($OTHER)"; else echo "MDNS_DI
 shot $A sync_a_discovery
 
 PAIRED=0
+try_pair() {  # $1 = كود
+  tap_text $A "اتصل" || return 1
+  sleep 3
+  tap_text $A "٦ أرقام" || return 1
+  adb -s $A shell input text "$(echo "$1" | tr -d ' ')" >/dev/null 2>&1
+  sleep 1
+  tap_text $A "اقرن" || return 1
+  sleep 8
+  return 0
+}
+
+if [ -n "$OTHER" ]; then
+  echo "== 5a) كود غلط لازم يترفض، ومحاولات متكررة لازم تتوقف"
+  WRONG=$(python3 -c "print(''.join(str((int(d)+1)%10) for d in '$CODE'))")
+  say "الكود الصح: $CODE · الكود الغلط: $WRONG"
+  for i in 1 2 3 4 5 6; do
+    try_pair "$WRONG" || say "محاولة $i: ماقدرتش أدوس (ممكن تكون الشاشة مقفولة بالتهدئة)"
+    pull_db $A /tmp/aw.db || true
+    NW=$(python3 -c "import sqlite3;print(len(sqlite3.connect('/tmp/aw.db').execute('select device_id from sync_peers').fetchall()))" 2>/dev/null || echo err)
+    say "محاولة $i بكود غلط: صفوف sync_peers على A = $NW"
+    if [ "$NW" != "0" ]; then echo "WRONG_CODE_FAIL — كود غلط اتقبل"; bad "كود غلط اتقبل على A"; fi
+  done
+  pull_db $B /tmp/bw.db || true
+  NWB=$(python3 -c "import sqlite3;print(len(sqlite3.connect('/tmp/bw.db').execute('select device_id from sync_peers').fetchall()))" 2>/dev/null || echo err)
+  say "صفوف sync_peers على B بعد المحاولات الغلط = $NWB"
+  [ "$NWB" = "0" ] || bad "B سجل نظير من محاولات غلط"
+  echo "WRONG_CODE PASS (مفيش نظير على أي جهاز)"
+  dump $A /tmp/ablock.xml
+  if grep -q "محاولات كتير" /tmp/ablock.xml; then echo "PAIR_THROTTLE PASS"; else echo "PAIR_THROTTLE FAIL (مفيش رسالة تهدئة)"; fi
+  shot $A sync_a_throttled
+  say "بنستنى ٦٥ ثانية لحد ما التهدئة تخلص"
+  sleep 65
+fi
+
 if [ -n "$OTHER" ]; then
   echo "== 5b) A يقرن مع الجهاز اللي لقاه لوحده"
   tap_text $A "اتصل" || say "مفيش زرار «اتصل» في القايمة"
