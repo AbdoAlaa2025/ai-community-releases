@@ -44,3 +44,5 @@ jobs:
             sync_*.png
             logcat_a.txt
             logcat_b.txt
+            emuA.log
+            emuB.log

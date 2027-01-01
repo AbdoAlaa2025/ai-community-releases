@@ -49,7 +49,7 @@ pull_db() {
 boot() {
   local s=$1 i
   adb -s "$s" wait-for-device
-  for i in $(seq 1 90); do
+  for i in $(seq 1 120); do
     [ "$(adb -s "$s" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && return 0
     sleep 3
   done
@@ -63,10 +63,14 @@ if [ ! -d "$HOME/.android/avd/$AVD.avd" ]; then
   yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "$IMG" >/dev/null 2>&1 || true
   echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n $AVD -k "$IMG" -d pixel_6 --force >/dev/null 2>&1 || bad "مش قادر أعمل AVD"
 fi
-"$SDK/emulator/emulator" -avd $AVD -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >/tmp/emuA.log 2>&1 &
-"$SDK/emulator/emulator" -avd $AVD -port 5556 -read-only -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >/tmp/emuB.log 2>&1 &
-boot $A || bad "المحاكي A ماقلعش"
-boot $B || bad "المحاكي B ماقلعش"
+# بالترتيب مش مع بعض: الاتنين مع بعض على runner صغير بيبطّأوا الإقلاع لحد المهلة.
+"$SDK/emulator/emulator" -avd $AVD -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >emuA.log 2>&1 &
+sleep 5
+boot $A || { echo "--- emuA.log"; tail -40 emuA.log; bad "المحاكي A ماقلعش"; }
+say "A قلع"
+"$SDK/emulator/emulator" -avd $AVD -port 5556 -read-only -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >emuB.log 2>&1 &
+sleep 5
+boot $B || { echo "--- emuB.log"; tail -40 emuB.log; echo "--- devices"; adb devices; bad "المحاكي B ماقلعش"; }
 say "الاتنين قلعوا"
 for s in $A $B; do
   adb -s "$s" shell settings put global window_animation_scale 0 >/dev/null 2>&1
