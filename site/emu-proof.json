@@ -4,12 +4,12 @@
  "version": "0.35.10",
  "versionCode": "175",
  "apk_sha256": "4d9b8be42463b9ff42a2214ff13b8c5b5743d4d5018314c00816732f0cb8ed4f",
- "colors": 283,
+ "colors": 281,
  "area": 0.304,
  "texts": 11,
  "text_mode": "uiautomator",
  "foreground": "app",
- "run_id": "53106392088",
- "run_url": "https://github.com/AbdoAlaa2025/ai-community-releases/actions/runs/53106392088",
- "verified_at": "2027-01-01T07:25:07Z"
+ "run_id": "53107315024",
+ "run_url": "https://github.com/AbdoAlaa2025/ai-community-releases/actions/runs/53107315024",
+ "verified_at": "2027-01-01T07:33:56Z"
 }
