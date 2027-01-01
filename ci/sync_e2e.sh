@@ -22,7 +22,12 @@ tap_text() {
     dump "$s" "$f"
     xy=$(python3 ci/ui_find.py "$f" "$t" tap 2>/dev/null) || xy=""
     if [ -n "$xy" ]; then adb -s "$s" shell input tap $xy; return 0; fi
-    adb -s "$s" shell input swipe 540 1700 540 900 250 >/dev/null 2>&1
+    # الأبعاد بتتقرا من الجهاز: كتابة ١٠٨٠×٢٤٠٠ ثابتة كانت بتزحزح بره الشاشة
+    # (شاشة المحاكي هنا ٣٢٠×٦٤٠) فالزحزحة مكانتش بتعمل حاجة والأزرار تحت ماتوصلناش.
+    local sz w h
+    sz=$(adb -s "$s" shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | head -1)
+    w=${sz%x*}; h=${sz#*x}
+    adb -s "$s" shell input swipe $((w / 2)) $((h * 8 / 10)) $((w / 2)) $((h * 25 / 100)) 400 >/dev/null 2>&1
     sleep 2
   done
   return 1
