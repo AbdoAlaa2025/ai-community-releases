@@ -176,6 +176,15 @@ main() {
   shot bank-review
   if has_text "اقتراحات محتاجة مراجعة"; then ok "شاشة المراجعة ظاهرة"; else bad "شاشة المراجعة مش ظاهرة"; fi
   if has_text "٢٥٠"; then ok "المبلغ ٢٥٠ ظاهر على الشاشة"; else info "المبلغ مش ظاهر بالنص ده (شوف اللقطة)"; fi
+  # بند إضافي: صف الدخل مايقولش «سجّله مصروف». الراتب مش مصروف.
+  INC_BTN=$(grep -o 'text="سجّله دخل"' /tmp/d.xml 2>/dev/null | wc -l | tr -d ' ')
+  EXP_BTN=$(grep -o 'text="سجّله مصروف"' /tmp/d.xml 2>/dev/null | wc -l | tr -d ' ')
+  info "أزرار الشاشة: مصروف=$EXP_BTN دخل=$INC_BTN"
+  if [ "${INC_BTN:-0}" -ge 1 ] && [ "${EXP_BTN:-0}" -ge 1 ]; then
+    ok "زرار الدخل بيقول «سجّله دخل» والمصروف «سجّله مصروف»"
+  else
+    bad "نص الزرار مش تابع للنوع (دخل=$INC_BTN مصروف=$EXP_BTN)"
+  fi
 
   # ٥) زرار «سجّله مصروف»: بيدخل جدول المصروفات، والاقتراح بيتقفل، ومش صفين
   XY=$(python3 ci/ui_find.py /tmp/d.xml "سجّله مصروف" tap 2>/dev/null) || XY=""
