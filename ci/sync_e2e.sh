@@ -61,29 +61,20 @@ boot() {
 echo "== 0) adb"
 adb start-server >/dev/null 2>&1 || true
 adb devices
-echo "== 1) محاكيين اتنين"
-IMG="system-images;android-34;google_apis;x86_64"
-AVD=e2e
-export ANDROID_AVD_HOME="$HOME/.android/avd"
-mkdir -p "$ANDROID_AVD_HOME"
-# المكان اللي المحاكي بيدوّر فيه لازم يبقى هو نفسه اللي avdmanager بيكتب فيه،
-# وإلا المحاكي بيقول Unknown AVD والفحص كله بيقف.
-if ! "$SDK/emulator/emulator" -list-avds 2>/dev/null | grep -qx "$AVD"; then
-  yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-  yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "$IMG" 2>&1 | tail -3 || true
-  echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n $AVD -k "$IMG" --device "pixel_6" --force 2>&1 | tail -5
-fi
-echo "--- AVDs:"; "$SDK/emulator/emulator" -list-avds || true; ls -l "$ANDROID_AVD_HOME" 2>/dev/null || true
-[ -f "$ANDROID_AVD_HOME/$AVD.ini" ] || bad "الـAVD مش موجود في $ANDROID_AVD_HOME"
-# بالترتيب مش مع بعض: الاتنين مع بعض على runner صغير بيبطّأوا الإقلاع لحد المهلة.
-"$SDK/emulator/emulator" -avd $AVD -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full >emuA.log 2>&1 &
+echo "== 1) المحاكي التاني"
+# المحاكي الأول بيجي من أكشن android-emulator-runner (هو اللي بيعمل AVD و adb سليمين).
+# إحنا بنقلع التاني بإيدينا على منفذ تاني، وبنستخدم نفس الـAVD بـ-read-only.
+A=$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device/{print $1; exit}')
+[ -n "$A" ] || { adb devices; bad "مفيش محاكي شغال من الأكشن"; }
+say "المحاكي الأول: $A"
+AVD_NAME=$("$SDK/emulator/emulator" -list-avds 2>/dev/null | head -1)
+[ -n "$AVD_NAME" ] || bad "مفيش AVD جاهز"
+say "الـAVD: $AVD_NAME"
+"$SDK/emulator/emulator" -avd "$AVD_NAME" -port 5556 -read-only -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full >emuB.log 2>&1 &
 sleep 5
-boot $A || { echo "--- emuA.log"; tail -40 emuA.log; bad "المحاكي A ماقلعش"; }
-say "A قلع"
-"$SDK/emulator/emulator" -avd $AVD -port 5556 -read-only -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full >emuB.log 2>&1 &
-sleep 5
-boot $B || { echo "--- emuB.log"; tail -40 emuB.log; echo "--- devices"; adb devices; bad "المحاكي B ماقلعش"; }
-say "الاتنين قلعوا"
+B=emulator-5556
+boot $B || { echo "--- emuB.log"; tail -30 emuB.log; adb devices; bad "المحاكي التاني ماقلعش"; }
+say "المحاكي التاني قلع: $B"
 for s in $A $B; do
   adb -s "$s" shell settings put global window_animation_scale 0 >/dev/null 2>&1
   adb -s "$s" shell settings put global transition_animation_scale 0 >/dev/null 2>&1
