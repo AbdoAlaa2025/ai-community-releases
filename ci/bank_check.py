@@ -20,7 +20,7 @@ def bad(m):
 
 ver = c.execute("PRAGMA user_version").fetchone()[0]
 print("user_version", ver)
-ok("إصدار القاعدة ٨ (جدول الاقتراحات)") if ver == 8 else bad("إصدار القاعدة %s مش ٨" % ver)
+ok("إصدار القاعدة ٩ (الاقتراحات + قروش المصروفات)") if ver >= 9 else bad("إصدار القاعدة %s مش ٩" % ver)
 
 names = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 if "expense_suggestions" not in names:
