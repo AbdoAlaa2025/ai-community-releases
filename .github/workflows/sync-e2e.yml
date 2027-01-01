@@ -39,9 +39,9 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          # aosp_atd = صورة اختبارات خفيفة بتقلع في دقيقة تقريبًا بدل ٦-٩ دقايق.
-          # مع محاكيين اتنين الفرق ده هو الفرق بين إن الرن يخلص أو يتقطع.
-          target: aosp_atd
+          # google_apis مش aosp_atd: الـAPK فيه مكتبات OCR لـarm بس (arm64-v8a و armeabi-v7a)،
+          # وصورة atd بترفض التثبيت بـINSTALL_FAILED_NO_MATCHING_ABIS. google_apis بتقبله.
+          target: google_apis
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
