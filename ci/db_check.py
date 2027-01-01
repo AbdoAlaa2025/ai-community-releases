@@ -16,7 +16,19 @@ if mode == "insert":
             "INSERT INTO tasks (title,notes,due,priority,status,category,parent) VALUES (?,?,?,?,?,?,?)",
             ("UpgradeTest%d" % i, "", due, "medium", "new", "", ""),
         )
+    # مصروفات بمبالغ فيها قروش: بعد الترقية لازم amount_cents يطابق النص صف ورا صف
+    for title, amount, kind in (
+        ("LegacyPlain", "250", "expense"),
+        ("LegacyCents", "185.50", "expense"),
+        ("LegacyOdd", "12.75", "expense"),
+        ("LegacyIncome", "1500.25", "income"),
+    ):
+        c.execute(
+            "INSERT INTO expenses (title,amount,kind,day,category,created) VALUES (?,?,?,?,?,?)",
+            (title, amount, kind, "2027-01-01", "", 0),
+        )
     c.commit()
+    print("expenses_after_insert", c.execute("SELECT count(*) FROM expenses").fetchone()[0])
     print("tasks_after_insert", c.execute("SELECT count(*) FROM tasks").fetchone()[0])
     c.close()
     sys.exit(0)
@@ -50,10 +62,40 @@ if mode == "check":
     sug_ok = {"fp", "amount_cents", "status"} <= sug_cols and sug_n == 0
     print("SUGGESTIONS_SCHEMA", "PASS" if sug_ok else "FAIL")
 
+    # v9: قروش المصروفات. المقارنة صف ورا صف — مش مجموع واحد بيخبي فروق متعاكسة.
+    exp_cols = {r[1] for r in c.execute("PRAGMA table_info(expenses)")}
+    print("expenses_has_amount_cents", "amount_cents" in exp_cols)
+    bad_rows = []
+    for rid, amount, cents in c.execute("SELECT id, amount, amount_cents FROM expenses"):
+        want = round(float(amount) * 100)
+        got = int(cents or 0)
+        if want != got:
+            bad_rows.append((rid, amount, got, want))
+    total_exp = c.execute("SELECT count(*) FROM expenses").fetchone()[0]
+    print("expenses_rows", total_exp, "cents_mismatch", bad_rows)
+    cents_ok = ("amount_cents" in exp_cols) and not bad_rows and total_exp >= 4
+    print("CENTS_BACKFILL", "PASS" if cents_ok else "FAIL")
+
+    # صف اقتراح قديم بـfp فاضي: لازم مايمنعش اقتراح جديد ولا يتعامل معاملة مكرر
+    c.execute(
+        "INSERT INTO expense_suggestions (amount_cents,kind,merchant,last4,source,at,status,fp,created)"
+        " VALUES (25000,'expense','LEGACY','4567','com.cib.eg.android',0,'new','',0)"
+    )
+    c.commit()
+    legacy = c.execute("SELECT count(*) FROM expense_suggestions WHERE fp=''").fetchone()[0]
+    same = c.execute(
+        "SELECT count(*) FROM expense_suggestions WHERE fp=? AND at>=?",
+        ("expense|250.00|4567", 0),
+    ).fetchone()[0]
+    print("legacy_empty_fp_rows", legacy, "dedupe_matches_for_real_fp", same)
+    fp_ok = legacy == 1 and same == 0
+    print("LEGACY_FP", "PASS" if fp_ok else "FAIL")
+
     print("schema_tables_missing", missing_tables)
     print("schema_columns_missing", need_cols)
-    ok = (ver >= 7 and "repeat" in cols and "updated_ms" in cols and "updated_by" in cols
-          and kept >= 5 and not missing_tables and not need_cols and sug_ok)
+    ok = (ver >= 9 and "repeat" in cols and "updated_ms" in cols and "updated_by" in cols
+          and kept >= 5 and not missing_tables and not need_cols and sug_ok
+          and cents_ok and fp_ok)
     print("UPGRADE_RESULT", "PASS" if ok else "FAIL")
     c.close()
     sys.exit(0 if ok else 1)

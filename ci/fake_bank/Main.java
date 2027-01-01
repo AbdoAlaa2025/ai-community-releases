@@ -19,6 +19,8 @@ public class Main extends Activity {
     static final String EN = "CIB: Purchase of EGP 250.00 at CARREFOUR using card ending 4567";
     // أرقام عربي-هندي وفاصلة عشرية عربية — نفس شكل رسايل البنوك المصرية
     static final String AR = "خصم ١٨٥٫٥٠ ج.م — TALABAT — بطاقة تنتهي بـ 9876";
+    // دخل: عشان اللقطة تورّي صف مصروف وصف دخل مع بعض
+    static final String IN = "إيداع ٣٢٠٠٫٠٠ ج.م من جهة العمل — بطاقة تنتهي بـ 1122";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -27,7 +29,7 @@ public class Main extends Activity {
         String scenario = in != null ? in.getStringExtra("scenario") : null;
         String text = in != null ? in.getStringExtra("text") : null;
         if (text == null || text.isEmpty()) {
-            text = "ar".equals(scenario) ? AR : EN;
+            text = "ar".equals(scenario) ? AR : ("income".equals(scenario) ? IN : EN);
         }
         int id = in != null ? in.getIntExtra("id", 1001) : 1001;
 

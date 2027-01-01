@@ -12,22 +12,26 @@ for r in rows: print("expense", " | ".join(str(x) for x in r))
 # ضغطتين على نفس الاقتراح = صف واحد بس
 if len(rows) == 1: ok("صف واحد في المصروفات (الضغط المزدوج ماعملش صفين)")
 else: bad("عدد صفوف المصروفات %d، والمتوقع ١" % len(rows))
-if rows:
+done = c.execute(
+    "SELECT merchant,amount_cents,kind FROM expense_suggestions WHERE status='done'").fetchall()
+print("done_suggestions", done)
+if len(done) == 1:
+    ok("اقتراح واحد اتقفل")
+else:
+    bad("عدد الاقتراحات المتقفلة %d، والمتوقع ١" % len(done))
+if rows and len(done) == 1:
     t, a, k, d = rows[0]
-    if abs(float(a) - 185.5) < 0.001: ok("المبلغ في المصروفات ١٨٥٫٥٠")
-    else: bad("المبلغ في المصروفات %s" % a)
-    if k == "expense": ok("النوع مصروف")
-    else: bad("النوع %s" % k)
-    if t == "TALABAT": ok("اسم التاجر اتنقل للمصروف")
-    else: bad("العنوان في المصروفات %s" % t)
+    m, cents, kind = done[0]
+    if abs(float(a) - cents / 100.0) < 0.001: ok("المبلغ في المصروفات مطابق للاقتراح (%.2f)" % (cents / 100.0))
+    else: bad("المبلغ في المصروفات %s والاقتراح %s" % (a, cents))
+    if k == kind: ok("النوع اتنقل زي ما هو (%s)" % k)
+    else: bad("النوع في المصروفات %s والاقتراح %s" % (k, kind))
+    if t == m: ok("اسم التاجر اتنقل للمصروف (%s)" % t)
+    else: bad("العنوان في المصروفات %s والاقتراح %s" % (t, m))
 
-st = c.execute("SELECT status FROM expense_suggestions WHERE merchant='TALABAT'").fetchone()
-print("suggestion_status", st[0] if st else None)
-if st and st[0] == "done": ok("الاقتراح اتقفل (done)")
-else: bad("الاقتراح لسه مش متقفل: %s" % (st[0] if st else "مش موجود"))
 new = c.execute("SELECT count(*) FROM expense_suggestions WHERE status='new'").fetchone()[0]
 print("still_new", new)
-if new == 1: ok("اقتراح واحد لسه مستني مراجعة")
+if new == 2: ok("اقتراحين لسه مستنيين مراجعة")
 else: bad("عدد الاقتراحات المستنية %d" % new)
 print("CONFIRM_RESULT", "PASS" if fail == 0 else "FAIL")
 sys.exit(fail)

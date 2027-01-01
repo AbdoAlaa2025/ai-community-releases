@@ -38,19 +38,20 @@ for r in rows:
     print("row", " | ".join("%s=%s" % (k, v) for k, v in zip(
         ["id", "amount_cents", "kind", "merchant", "last4", "source", "at", "status", "fp"], r)))
 
-if len(rows) != 2:
-    bad("عدد الصفوف %d، والمتوقع ٢ (بنك إنجليزي + بنك عربي، والتكرار والفولس اتجاهلوا)" % len(rows))
+if len(rows) != 3:
+    bad("عدد الصفوف %d، والمتوقع ٣ (مصروف إنجليزي + مصروف عربي + دخل، والتكرار والفولس اتجاهلوا)" % len(rows))
 
 amounts = sorted(int(r[1]) for r in rows)
-if amounts == [18550, 25000]:
-    ok("المبالغ بالقروش صح: ٢٥٠٠٠ و ١٨٥٥٠ (مفيش float، والأرقام العربي-هندي اتحولت)")
+if amounts == [18550, 25000, 320000]:
+    ok("المبالغ بالقروش صح: ٢٥٠٠٠ · ١٨٥٥٠ · ٣٢٠٠٠٠ (مفيش float، والأرقام العربي-هندي اتحولت)")
 else:
     bad("المبالغ غلط (بالقروش): %s" % amounts)
 
-if all(r[2] == "expense" for r in rows):
-    ok("الاتجاه مصروف في الصفين")
+kinds = sorted(r[2] for r in rows)
+if kinds == ["expense", "expense", "income"]:
+    ok("الاتجاه: صفين مصروف وصف دخل")
 else:
-    bad("الاتجاه مش مصروف: %s" % [r[2] for r in rows])
+    bad("الاتجاهات غلط: %s" % kinds)
 
 last4 = sorted(r[4] for r in rows)
 ok("آخر ٤ أرقام: %s" % last4) if last4 == ["4567", "9876"] else bad("آخر ٤ أرقام غلط: %s" % last4)

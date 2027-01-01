@@ -119,10 +119,13 @@ main() {
   # ٢) إشعار بنك تاني (عربي بأرقام عربي-هندي)
   adb shell am start -n $BANK/.Main -e scenario ar --ei id 1002 >/dev/null 2>&1
   sleep 4
-  # ٣) نفس إشعار البنك الأول تاني — المفروض مايتسجلش تاني
+  # ٣) إشعار دخل (إيداع) — عشان اللقطة تورّي مصروف ودخل مع بعض
+  adb shell am start -n $BANK/.Main -e scenario income --ei id 1003 >/dev/null 2>&1
+  sleep 4
+  # ٤) نفس إشعار البنك الأول تاني — المفروض مايتسجلش تاني
   adb shell am start -n $BANK/.Main -e scenario en --ei id 1003 >/dev/null 2>&1
   sleep 4
-  # ٤) إشعار فيه مبلغ من حزمة مش بنك (com.android.shell) — المفروض يتجاهل
+  # ٥) إشعار فيه مبلغ من حزمة مش بنك (com.android.shell) — المفروض يتجاهل
   adb shell cmd notification post -S bigtext -t "بنك مصر" notbank \
     "Debit EGP 999.00 at FAKE SHOP card ending 1234" >/dev/null 2>&1
   sleep 4
