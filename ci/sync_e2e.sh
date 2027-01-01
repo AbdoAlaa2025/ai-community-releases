@@ -201,6 +201,34 @@ ON_B=$(python3 -c "import sqlite3;print(sqlite3.connect('/tmp/b2.db').execute(\"
 TITLE_B=$(python3 -c "import sqlite3;r=sqlite3.connect('/tmp/b2.db').execute(\"select title,sync_uid,updated_by from tasks where title like 'SyncE2E%' limit 1\").fetchone();print(r if r else '-')" 2>/dev/null || echo err)
 say "tasks على B: $ON_B · $TITLE_B"
 shot $B sync_b_after
+echo "== 10) تعديل المهمة على A ومزامنة تانية (ختم التعديل لازم يتغيّر)"
+TID=$(python3 -c "import sqlite3;r=sqlite3.connect('/tmp/a2.db').execute(\"select id from tasks where title like 'SyncE2E%'\").fetchone();print(r[0] if r else '')" 2>/dev/null)
+[ -n "$TID" ] || bad "مش لاقي id المهمة على A"
+adb -s $A shell am force-stop "$PKG" >/dev/null 2>&1; sleep 2
+adb -s $A shell am start -n "$PKG/.MainActivity" --es screen "edit:tasks:$TID" >/dev/null 2>&1
+wait_text $A "حفظ" 12 || bad "محرر المهمة مافتحش للتعديل"
+SZ=$(adb -s $A shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | head -1); W=${SZ%x*}; H=${SZ#*x}
+adb -s $A shell input tap $((W / 2)) $((H * 185 / 1000)); sleep 1
+adb -s $A shell input text "2" >/dev/null 2>&1; sleep 1
+tap_text $A "حفظ" || bad "زرار الحفظ مش موجود في التعديل"
+sleep 3
+shot $A sync_a_edited
+pull_db $A /tmp/a3.db || bad "مش قادر أسحب قاعدة A بعد التعديل"
+NEW_TITLE=$(python3 -c "import sqlite3;r=sqlite3.connect('/tmp/a3.db').execute(\"select title from tasks where id=$TID\").fetchone();print(r[0] if r else '')" 2>/dev/null)
+say "العنوان بعد التعديل على A: $NEW_TITLE"
+[ "$NEW_TITLE" != "SyncE2E" ] || bad "التعديل ماغيّرش العنوان على A"
+
+adb -s $A shell am force-stop "$PKG" >/dev/null 2>&1; sleep 2
+adb -s $A shell am start -n "$PKG/.MainActivity" --es screen homesync >/dev/null 2>&1
+sleep 6
+tap_text $A "زامن دلوقتي" || bad "زرار «زامن دلوقتي» مش موجود (تعديل)"
+sleep 15
+shot $A sync_a_after_edit_sync
+pull_db $B /tmp/b3.db || bad "مش قادر أسحب قاعدة B بعد تعديل المزامنة"
+EDIT_ON_B=$(python3 -c "import sqlite3;r=sqlite3.connect('/tmp/b3.db').execute(\"select title from tasks where title like 'SyncE2E%' limit 1\").fetchone();print(r[0] if r else '-')" 2>/dev/null)
+say "العنوان على B بعد المزامنة التانية: $EDIT_ON_B"
+if [ "$EDIT_ON_B" = "$NEW_TITLE" ]; then echo "EDIT_SYNC PASS ($EDIT_ON_B)"; else echo "EDIT_SYNC FAIL (A=$NEW_TITLE B=$EDIT_ON_B)"; fi
+
 if [ "$ON_B" = "1" ]; then
   echo "SYNC_E2E: PASS — المهمة اللي اتعملت على A وصلت قاعدة B"
   echo "SYNC_E2E_RESULT PASS"
