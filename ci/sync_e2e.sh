@@ -131,32 +131,60 @@ echo "== 4) تمرير منفذ B على المضيف"
 adb -s $B forward tcp:$PORT tcp:$PORT >/dev/null 2>&1 || bad "التمرير فشل"
 say "forward tcp:$PORT → $B"
 
-echo "== 5) A يتصل بـ B بالعنوان والكود"
+echo "== 5) A يدوّر على B لوحده على الشبكة (اكتشاف mDNS، من غير أي عنوان متكتب)"
+adb -s $A shell am force-stop "$PKG" >/dev/null 2>&1; sleep 2
 adb -s $A shell am start -n "$PKG/.MainActivity" --es screen homesync >/dev/null 2>&1
 sleep 8
 tap_text $A "مش دلوقتي" || true
 sleep 2
-shot $A sync_a_screen
-dump $A /tmp/a_screen.xml
-echo "--- نصوص شاشة A:"; grep -o 'text="[^"]*"' /tmp/a_screen.xml | head -40
-echo "--- الشاشة الحالية: $(adb -s $A shell dumpsys activity activities 2>/dev/null | grep -m1 mResumedActivity | tr -d '\r')"
-tap_text $A "إضافة بعنوان" || { dump $A /tmp/a_fail.xml; echo "--- نصوص بعد الزحزحة:"; grep -o 'text="[^"]*"' /tmp/a_fail.xml | head -40; shot $A sync_a_fail; bad "زرار «إضافة بعنوان» مش موجود على A"; }
-sleep 3
-tap_text $A "العنوان، مثال" || bad "خانة العنوان مش موجودة"
-sleep 1
-adb -s $A shell input text "10.0.2.2:$PORT" >/dev/null 2>&1
-sleep 1
-tap_text $A "٦ أرقام" || bad "خانة الكود مش موجودة"
-sleep 1
-adb -s $A shell input text "$(echo $CODE | tr -d ' ')" >/dev/null 2>&1
-sleep 1
-shot $A sync_a_dialog
-tap_text $A "اتصل" || bad "زرار «اتصل» مش موجود"
+dump $A /tmp/a_self.xml
+SELF=$(grep -o 'text="الجهاز ده: [^"]*"' /tmp/a_self.xml | head -1 | sed 's/text="الجهاز ده: //; s/"$//')
+say "اسم الجهاز على A: ${SELF:-مش ظاهر}"
+tap_text $A "دوّر تاني" || bad "زرار «دوّر تاني» مش موجود"
 sleep 12
-shot $A sync_a_after_pair
-dump $A /tmp/apair.xml
-if grep -q "لسه مفيش جهاز مقرون" /tmp/apair.xml; then bad "الإقران ماحصلش — A لسه بيقول مفيش جهاز مقرون"; fi
-say "PAIR PASS: A بقى فيه جهاز مقرون"
+dump $A /tmp/a_disc.xml
+grep -o 'text="AICommunity-[^"]*"' /tmp/a_disc.xml | sed 's/text="//; s/"$//' | sort -u > /tmp/disc.txt
+say "الأجهزة اللي شافها A: $(tr '\n' ' ' < /tmp/disc.txt)"
+OTHER=$(grep -v -F "${SELF:-###}" /tmp/disc.txt | head -1)
+if [ -n "$OTHER" ]; then echo "MDNS_DISCOVERY PASS ($OTHER)"; else echo "MDNS_DISCOVERY FAIL"; fi
+shot $A sync_a_discovery
+
+PAIRED=0
+if [ -n "$OTHER" ]; then
+  echo "== 5b) A يقرن مع الجهاز اللي لقاه لوحده"
+  tap_text $A "اتصل" || say "مفيش زرار «اتصل» في القايمة"
+  sleep 3
+  tap_text $A "٦ أرقام" && adb -s $A shell input text "$(echo $CODE | tr -d ' ')"
+  sleep 1
+  tap_text $A "اقرن" || say "زرار الإقران في الديالوج مش موجود"
+  sleep 12
+  shot $A sync_a_mdns_pair
+  pull_db $A /tmp/a_disc.db
+  N=$(python3 -c "import sqlite3;print(len(sqlite3.connect('/tmp/a_disc.db').execute('select device_id from sync_peers').fetchall()))" 2>/dev/null || echo err)
+  say "sync_peers على A بعد إقران الاكتشاف: $N"
+  [ "$N" = "1" ] && { echo "MDNS_PAIR PASS"; PAIRED=1; } || echo "MDNS_PAIR FAIL"
+fi
+
+if [ "$PAIRED" = "0" ]; then
+  echo "== 5c) بديل: الإقران بالعنوان المكتوب"
+  tap_text $A "إضافة بعنوان" || bad "زرار «إضافة بعنوان» مش موجود على A"
+  sleep 3
+  tap_text $A "العنوان، مثال" || bad "خانة العنوان مش موجودة"
+  sleep 1
+  adb -s $A shell input text "10.0.2.2:$PORT" >/dev/null 2>&1
+  sleep 1
+  tap_text $A "٦ أرقام" || bad "خانة الكود مش موجودة"
+  sleep 1
+  adb -s $A shell input text "$(echo $CODE | tr -d ' ')" >/dev/null 2>&1
+  sleep 1
+  shot $A sync_a_dialog
+  tap_text $A "اقرن" || bad "زرار «اقرن» مش موجود"
+  sleep 12
+  shot $A sync_a_after_pair
+  dump $A /tmp/apair.xml
+  if grep -q "لسه مفيش جهاز مقرون" /tmp/apair.xml; then bad "الإقران ماحصلش — A لسه بيقول مفيش جهاز مقرون"; fi
+  say "PAIR PASS (بالعنوان): A بقى فيه جهاز مقرون"
+fi
 
 echo "== 6) دليل من القاعدتين إن الإقران اتسجل"
 pull_db $A /tmp/a.db || bad "مش قادر أسحب قاعدة A"
