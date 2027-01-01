@@ -233,7 +233,12 @@ grep -o 'text="[^"]*"' home.xml 2>/dev/null | grep -i "بلاغ\|مفيش بلا
 shot home_reports
 
 # ---- فحص شريط التنقل: آخر عنصر في كل شاشة لازم يبان كامل فوقه ----
-echo "== 6) فحص شريط التنقل"
+echo "== 6) فحص الأرقام: كلها لاتينية (1 2 3) — قاعدة المستخدم"
+python3 ci/digits_check.py nav_*.xml | tail -20
+DIGITS_RC=${PIPESTATUS[0]}
+[ "$DIGITS_RC" = "0" ] || echo "::error::فيه أرقام عربي-هندي في الواجهة"
+
+echo "== 6ب) فحص شريط التنقل"
 : > nav_report.txt
 for s in home sections library settings chat history tasks notes backup shopping family docs reports search homesync; do
   adb shell am force-stop "$PKG"; sleep 1
