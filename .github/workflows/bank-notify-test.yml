@@ -1,0 +1,85 @@
+name: bank-notify-test
+# فحص ميزة «مصروفك بيتسجل لوحده» على محاكي حقيقي.
+# بينشر إشعارات من تطبيق وهمي باسم حزمة بنك (com.cib.eg.android)، وبيقارن
+# اللي وصل القاعدة باللي المفروض يتخزن — وبيقفل لو فيه نص إشعار متخزن.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: "رابط تنزيل مباشر للـAPK (أو سيبها فاضية واستخدم tag)"
+        required: false
+        default: ""
+      tag:
+        description: "اسم إصدار في الريبو فيه الـAPK"
+        required: false
+        default: ""
+      version:
+        description: "اسم للـartifact"
+        required: true
+        default: dev
+      apk_sha256:
+        description: "بصمة الـAPK المتوقعة (اختياري)"
+        required: false
+        default: ""
+      api:
+        description: "مستوى أندرويد للمحاكي"
+        required: false
+        default: "34"
+permissions:
+  contents: read
+
+jobs:
+  bank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: نزّل الـAPK
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "$TAG" ]; then
+            URL="$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+              | python3 -c 'import json,sys;d=json.load(sys.stdin);a=[x for x in d.get("assets",[]) if x["name"].endswith(".apk")];print(a[0]["url"] if a else "")')"
+            [ -n "$URL" ] || { echo "::error::مفيش APK في الإصدار $TAG"; exit 1; }
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$URL" -o app.apk
+          elif [ -n "$APK_URL" ]; then
+            curl -fsSL "$APK_URL" -o app.apk
+          else
+            echo "::error::لازم apk_url أو tag"; exit 1
+          fi
+          ls -l app.apk
+          unzip -tq app.apk >/dev/null && echo "zip ok"
+          GOT="$(sha256sum app.apk | cut -d' ' -f1)"
+          echo "sha256: $GOT"
+          WANT="${{ inputs.apk_sha256 }}"
+          if [ -n "$WANT" ] && [ "$WANT" != "$GOT" ]; then
+            echo "::error::بصمة الـAPK مختلفة عن المتوقعة: $GOT مقابل $WANT"; exit 1
+          fi
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: فحص إشعارات البنك
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash ci/bank_notify.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bank-notify-${{ inputs.version }}
+          path: |
+            bank-review.png
+            d.xml
+            applog.txt

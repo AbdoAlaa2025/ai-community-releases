@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# فحص ميزة «مصروفك بيتسجل لوحده» على محاكي حقيقي.
+#
+# اللي بيثبته:
+#   1) إشعار من حزمة بنك → اقتراح مصروف واحد في القاعدة.
+#   2) إشعار فيه مبلغ من حزمة مش بنك → ولا صف، ولا قراءة أصلًا.
+#   3) نفس إشعار البنك مرتين → صف واحد (بصمة منع التكرار).
+#   4) اللي اتخزن: المبلغ والاتجاه والتاجر وآخر ٤ أرقام وبس — مفيش نص إشعار كامل،
+#      ومفيش نص إشعار في لوج التطبيق.
+#   5) شاشة المراجعة بتعرض الاقتراح (لقطة + قراءة الشاشة).
+set -uo pipefail
+
+PKG=com.aladdinadv.aicommunity
+SVC="$PKG/$PKG.BankNotify"
+BANK=com.cib.eg.android
+DB=/data/data/$PKG/databases/aic_main.db
+FAIL=0
+
+ok()   { echo "PASS  $*"; }
+bad()  { echo "::error::$*"; echo "FAIL  $*"; FAIL=1; }
+info() { echo "· $*"; }
+
+dump() { adb shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; adb pull /sdcard/d.xml "$1" >/dev/null 2>&1; }
+shot() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1; adb pull "/sdcard/$1.png" "$1.png" >/dev/null 2>&1; echo "shot $1"; }
+
+tap_text() {
+  local t=$1 i xy
+  for i in 1 2 3 4 5 6; do
+    dump /tmp/d.xml
+    xy=$(python3 ci/ui_find.py /tmp/d.xml "$t" tap 2>/dev/null) && { adb shell input tap $xy; sleep 2; return 0; }
+    sleep 1
+  done
+  return 1
+}
+
+has_text() {
+  dump /tmp/d.xml
+  grep -q "text=\"[^\"]*$1" /tmp/d.xml 2>/dev/null
+}
+
+pull_db() {
+  adb root >/dev/null 2>&1
+  sleep 2
+  adb wait-for-device
+  adb pull "$DB" "$1" >/dev/null 2>&1
+  # WAL: الكتابات الأخيرة بتفضل في -wal لحد الـcheckpoint، وسحب الملف لوحده بيقرا نسخة قديمة.
+  adb pull "$DB-wal" "$1-wal" >/dev/null 2>&1 || true
+  adb pull "$DB-shm" "$1-shm" >/dev/null 2>&1 || true
+  [ -s "$1" ]
+}
+
+# ---------- بناء تطبيق البنك الوهمي بأدوات الـSDK بس (من غير Gradle) ----------
+build_fake_bank() {
+  local bt plat tmp
+  bt=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* 2>/dev/null | sort -V | tail -1)
+  plat=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/platforms/android-* 2>/dev/null | sort -V | tail -1)/android.jar
+  [ -n "$bt" ] && [ -f "$plat" ] || { bad "مش لاقي build-tools أو android.jar"; return 1; }
+  info "build-tools: $bt"
+  tmp=$(mktemp -d)
+  mkdir -p "$tmp/classes" "$tmp/dex"
+  javac -source 8 -target 8 -classpath "$plat" -d "$tmp/classes" ci/fake_bank/Main.java 2>/tmp/javac.log \
+    || { bad "javac فشل"; cat /tmp/javac.log; return 1; }
+  "$bt/d8" --lib "$plat" --min-api 24 --output "$tmp/dex" $(find "$tmp/classes" -name '*.class') >/tmp/d8.log 2>&1 \
+    || { bad "d8 فشل"; cat /tmp/d8.log; return 1; }
+  "$bt/aapt2" link -o "$tmp/base.apk" --manifest ci/fake_bank/AndroidManifest.xml -I "$plat" \
+    --min-sdk-version 24 --target-sdk-version 30 >/tmp/aapt.log 2>&1 \
+    || { bad "aapt2 فشل"; cat /tmp/aapt.log; return 1; }
+  ( cd "$tmp/dex" && zip -q "$tmp/base.apk" classes.dex )
+  "$bt/zipalign" -f 4 "$tmp/base.apk" "$tmp/aligned.apk" || { bad "zipalign فشل"; return 1; }
+  keytool -genkeypair -keystore "$tmp/dbg.jks" -storepass android -keypass android -alias a \
+    -dname "CN=CI" -keyalg RSA -validity 1000 >/dev/null 2>&1 || { bad "keytool فشل"; return 1; }
+  "$bt/apksigner" sign --ks "$tmp/dbg.jks" --ks-pass pass:android --key-pass pass:android \
+    --out fake-bank.apk "$tmp/aligned.apk" || { bad "apksigner فشل"; return 1; }
+  info "fake-bank.apk اتبنى ($(stat -c%s fake-bank.apk) بايت)"
+}
+
+main() {
+  adb root >/dev/null 2>&1 || true
+  sleep 2
+  adb wait-for-device
+  # دايالوج «Viewing full screen» بيتصور بدل شاشة التطبيق لو ظهر
+  adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+  adb shell wm size 720x1604 >/dev/null 2>&1 || true
+  adb shell wm density 320 >/dev/null 2>&1 || true
+
+  adb install -r -g app.apk >/tmp/i1.log 2>&1 && ok "التطبيق اتنصب" || { bad "نصب التطبيق فشل"; cat /tmp/i1.log; exit 1; }
+  build_fake_bank || exit 1
+  adb install -r fake-bank.apk >/tmp/i2.log 2>&1 && ok "تطبيق البنك الوهمي اتنصب" || { bad "نصب تطبيق البنك فشل"; cat /tmp/i2.log; exit 1; }
+  adb shell pm grant $BANK android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+
+  # الإذن: من غير كده الخدمة مش هتتربط أصلًا
+  adb shell cmd notification allow_listener "$SVC" >/dev/null 2>&1 || true
+  GRANTED=$(adb shell settings get secure enabled_notification_listeners | tr -d '\r')
+  case "$GRANTED" in
+    *"$SVC"*) ok "إذن قراءة الإشعارات مفعّل" ;;
+    *) bad "الإذن مش مفعّل: $GRANTED" ;;
+  esac
+
+  # التطبيق لازم يشتغل مرة عشان الخدمة تبدأ
+  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
+  sleep 5
+
+  # ١) إشعار بنك (إنجليزي، زي رسايل CIB)
+  adb shell am start -n $BANK/.Main -e scenario en --ei id 1001 >/dev/null 2>&1
+  sleep 4
+  # ٢) إشعار بنك تاني (عربي بأرقام عربي-هندي)
+  adb shell am start -n $BANK/.Main -e scenario ar --ei id 1002 >/dev/null 2>&1
+  sleep 4
+  # ٣) نفس إشعار البنك الأول تاني — المفروض مايتسجلش تاني
+  adb shell am start -n $BANK/.Main -e scenario en --ei id 1003 >/dev/null 2>&1
+  sleep 4
+  # ٤) إشعار فيه مبلغ من حزمة مش بنك (com.android.shell) — المفروض يتجاهل
+  adb shell cmd notification post -S bigtext -t "بنك مصر" notbank \
+    "Debit EGP 999.00 at FAKE SHOP card ending 1234" >/dev/null 2>&1
+  sleep 4
+
+  pull_db /tmp/aic.db && ok "قاعدة البيانات اتسحبت" || { bad "مش قادر أسحب القاعدة"; exit 1; }
+
+  python3 ci/bank_check.py /tmp/aic.db || FAIL=1
+
+  # ٥) الشاشة: الاقتراحات لازم تبان
+  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
+  sleep 4
+  tap_text "أنا" || info "زر «أنا» مش موجود في الـdump"
+  tap_text "الخصوصية والنسخ الاحتياطي" || info "مجموعة الخصوصية مش موجودة"
+  tap_text "مصروفك بيتسجل لوحده" || bad "صف «مصروفك بيتسجل لوحده» مش موجود في الإعدادات"
+  sleep 3
+  shot bank-review
+  if has_text "اقتراحات محتاجة مراجعة"; then ok "شاشة المراجعة ظاهرة"; else bad "شاشة المراجعة مش ظاهرة"; fi
+  if has_text "٢٥٠"; then ok "المبلغ ٢٥٠ ظاهر على الشاشة"; else info "المبلغ مش ظاهر بالنص ده (شوف اللقطة)"; fi
+
+  # ٦) مفيش نص إشعار في لوج التطبيق
+  PID=$(adb shell pidof $PKG | tr -d '\r')
+  if [ -n "$PID" ]; then
+    adb logcat -d --pid="$PID" > /tmp/applog.txt 2>/dev/null || true
+    if grep -q "CARREFOUR\|TALABAT\|Purchase of" /tmp/applog.txt; then
+      bad "نص الإشعار ظهر في لوج التطبيق"
+    else
+      ok "مفيش نص إشعار في لوج التطبيق"
+    fi
+  else
+    info "التطبيق مش شغال — فحص اللوج ماتعملش"
+  fi
+
+  echo "BANK_NOTIFY_RESULT $([ $FAIL -eq 0 ] && echo PASS || echo FAIL)"
+  exit $FAIL
+}
+
+main "$@"
