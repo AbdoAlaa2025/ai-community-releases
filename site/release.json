@@ -1,0 +1,25 @@
+{
+ "app": "AI Companion",
+ "version": "0.35.09",
+ "versionCode": 158,
+ "date": "2026-12-30",
+ "sizeBytes": 27034701,
+ "sizeMB": 25.78,
+ "sha256": "d54069827b37ca0f508835f2358dedad8e00bccca217cdc371e9a1ade9662b40",
+ "apk": "https://github.com/AbdoAlaa2025/ai-community-releases/releases/download/v0.35.09/AiCommunity-0.35.09.apk",
+ "apkVersioned": "https://github.com/AbdoAlaa2025/ai-community-releases/releases/download/v0.35.09/AiCommunity-0.35.09.apk",
+ "minSdk": 26,
+ "package": "com.aladdinadv.aicommunity",
+ "changes": [
+  "الأرقام عربية في كل الشاشات، ومعاها التواريخ والأوقات — والأسماء التقنية زي AES-256 بتفضل لاتينية.",
+  "النسخ الاحتياطي بقى يقول الحد الأدنى لكلمة السر على الشاشة نفسها (٨ حروف)، وفيه زر «اقترحلي كلمة سر قوية».",
+  "المساعد: الاقتراحات بقت في نص الشاشة، والمايك بقى أيقونة هادية — وزرار الإرسال هو الأساسي.",
+  "الشاشات الفاضية (مستندات · مشتريات · ملاحظات · أسرة · مهام · سجل المحادثات) بقت تبدأ من تحت العنوان بدل ما تبقى عايمة في نص صفحة فاضية.",
+  "عنوان شاشة النسخ الاحتياطي مابقاش بيتقص تحت شريط الحالة.",
+  "كارت «بلاغاتك» في الرئيسية: تكتب المشكلة من غير ما تسيب التطبيق."
+ ],
+ "versionName": "0.35.09",
+ "publishedAt": "2026-12-27",
+ "apkUrl": "https://github.com/AbdoAlaa2025/ai-community-releases/releases/download/v0.35.09/AiCommunity-0.35.09.apk",
+ "githubRelease": "https://github.com/AbdoAlaa2025/ai-community-releases/releases/tag/v0.34.00"
+}
