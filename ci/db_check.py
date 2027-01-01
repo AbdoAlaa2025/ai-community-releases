@@ -25,7 +25,7 @@ if mode == "insert":
     ):
         c.execute(
             "INSERT INTO expenses (title,amount,kind,day,category,created) VALUES (?,?,?,?,?,?)",
-            (title, amount, kind, "2027-01-01", "", 0),
+            (title, amount, kind, "2020-01-01", "", 0),
         )
     c.commit()
     print("expenses_after_insert", c.execute("SELECT count(*) FROM expenses").fetchone()[0])
