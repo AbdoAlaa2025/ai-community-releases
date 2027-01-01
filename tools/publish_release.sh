@@ -18,6 +18,23 @@ NAME="AiCommunity-$VERSION.apk"
 echo "== بوابة المحاكي"
 bash tools/emu_gate.sh "$APK" "$VERSION" "$VC"
 
+echo "== بوابة الفيد: الفيد العام لازم يطابق النسخة اللي بننشرها"
+# الفيد اللي التطبيق بيقراه لازم يقول نفس رقم النسخة، وإلا اللي بينزّل بياخد
+# نسخة قديمة ومحدش هيشوف تحديث. المقارنة بالرقم اللي جوه الملف، مش بكود 200.
+FEED_OK=0
+for U in "https://raw.githubusercontent.com/AbdoAlaa2025/ai-community-releases/main/site/version.json" \
+         "https://cdn.jsdelivr.net/gh/AbdoAlaa2025/ai-community-releases@main/site/version.json" \
+         "https://aicommunity-updates.pages.dev/version.json"; do
+  VC_FEED="$(curl -fsS --max-time 20 "$U" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('versionCode',''))" 2>/dev/null || true)"
+  echo "   $U → versionCode=${VC_FEED:-غير مقروء}"
+  if [ -n "$VC_FEED" ] && [ "$VC_FEED" = "$VC" ]; then FEED_OK=1; fi
+done
+if [ "$FEED_OK" != "1" ]; then
+  echo "!! مفيش فيد عام واحد بيقول vc$VC — النشر بيقف (اللي بينزّل هياخد نسخة قديمة)"
+  exit 19
+fi
+echo "== بوابة الفيد: PASS"
+
 SHA="$(sha256sum "$APK" | cut -d' ' -f1)"
 SIZE="$(stat -c %s "$APK")"
 
