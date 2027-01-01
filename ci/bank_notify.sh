@@ -58,7 +58,7 @@ build_fake_bank() {
   info "build-tools: $bt"
   tmp=$(mktemp -d)
   mkdir -p "$tmp/classes" "$tmp/dex"
-  javac -source 8 -target 8 -classpath "$plat" -d "$tmp/classes" ci/fake_bank/Main.java 2>/tmp/javac.log \
+  javac -encoding UTF-8 -source 8 -target 8 -classpath "$plat" -d "$tmp/classes" ci/fake_bank/Main.java 2>/tmp/javac.log \
     || { bad "javac فشل"; cat /tmp/javac.log; return 1; }
   "$bt/d8" --lib "$plat" --min-api 24 --output "$tmp/dex" $(find "$tmp/classes" -name '*.class') >/tmp/d8.log 2>&1 \
     || { bad "d8 فشل"; cat /tmp/d8.log; return 1; }
