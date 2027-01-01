@@ -131,7 +131,11 @@ adb -s $A shell am start -n "$PKG/.MainActivity" --es screen homesync >/dev/null
 sleep 8
 tap_text $A "مش دلوقتي" || true
 sleep 2
-tap_text $A "إضافة بعنوان" || bad "زرار «إضافة بعنوان» مش موجود على A"
+shot $A sync_a_screen
+dump $A /tmp/a_screen.xml
+echo "--- نصوص شاشة A:"; grep -o 'text="[^"]*"' /tmp/a_screen.xml | head -40
+echo "--- الشاشة الحالية: $(adb -s $A shell dumpsys activity activities 2>/dev/null | grep -m1 mResumedActivity | tr -d '\r')"
+tap_text $A "إضافة بعنوان" || { dump $A /tmp/a_fail.xml; echo "--- نصوص بعد الزحزحة:"; grep -o 'text="[^"]*"' /tmp/a_fail.xml | head -40; shot $A sync_a_fail; bad "زرار «إضافة بعنوان» مش موجود على A"; }
 sleep 3
 tap_text $A "العنوان، مثال" || bad "خانة العنوان مش موجودة"
 sleep 1
