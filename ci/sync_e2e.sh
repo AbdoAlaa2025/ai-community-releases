@@ -183,7 +183,9 @@ if [ -n "$OTHER" ]; then
     try_pair "$WRONG" || say "محاولة $i: ماقدرتش أدوس (ممكن تكون الشاشة مقفولة بالتهدئة)"
     pull_db $A /tmp/aw.db || true
     NW=$(python3 -c "import sqlite3;print(len(sqlite3.connect('/tmp/aw.db').execute('select device_id from sync_peers').fetchall()))" 2>/dev/null || echo err)
-    say "محاولة $i بكود غلط: صفوف sync_peers على A = $NW"
+    dump $A /tmp/atry.xml
+    MSG=$(grep -o 'text="[^"]*"' /tmp/atry.xml | grep -E "الكود|الإقران|محاولات|٦ أرقام" | head -3 | tr '\n' ' ')
+    say "محاولة $i بكود غلط: صفوف sync_peers على A = $NW · الشاشة: $MSG"
     if [ "$NW" != "0" ]; then echo "WRONG_CODE_FAIL — كود غلط اتقبل"; bad "كود غلط اتقبل على A"; fi
   done
   pull_db $B /tmp/bw.db || true
