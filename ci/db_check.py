@@ -38,12 +38,12 @@ if mode == "check":
     need_cols = {}
     for t in ("tasks", "shopping_lists", "shopping_items", "family"):
         cs = {r[1] for r in c.execute("PRAGMA table_info(%s)" % t)}
-        missing = [x for x in ("updated_ms", "updated_by") if x not in cs]
+        missing = [x for x in ("updated_ms", "updated_by", "sync_uid") if x not in cs]
         if missing:
             need_cols[t] = missing
     print("schema_tables_missing", missing_tables)
     print("schema_columns_missing", need_cols)
-    ok = (ver >= 6 and "repeat" in cols and "updated_ms" in cols and "updated_by" in cols
+    ok = (ver >= 7 and "repeat" in cols and "updated_ms" in cols and "updated_by" in cols
           and kept >= 5 and not missing_tables and not need_cols)
     print("UPGRADE_RESULT", "PASS" if ok else "FAIL")
     c.close()
