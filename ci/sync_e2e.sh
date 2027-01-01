@@ -206,9 +206,10 @@ echo "== 7) A بيعمل مهمة"
 adb -s $A shell am force-stop "$PKG" >/dev/null 2>&1; sleep 2
 adb -s $A shell am start -n "$PKG/.MainActivity" --es screen "edit:tasks:" >/dev/null 2>&1
 wait_text $A "حفظ" 12 || bad "محرر المهمة مافتحش على A"
-SIZE=$(adb -s $A shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | head -1)
-W=${SIZE%x*}; H=${SIZE#*x}
-adb -s $A shell input tap $((W / 2)) $((H * 185 / 1000)); sleep 1
+# بنكوس على خانة الاسم من نصها مش بإحداثيات نسبة من الشاشة: بعد ما الشاشة بقت
+# ٧٢٠×١٦٠٤ النسبة دي وقعت على مكان تاني والمهمة اتحفظت فاضية.
+tap_text $A "اسم المهمة" || tap_text $A "الاسم" || bad "خانة اسم المهمة مش موجودة"
+sleep 1
 adb -s $A shell input text "SyncE2E" >/dev/null 2>&1; sleep 1
 tap_text $A "حفظ" || bad "زرار «حفظ» مش موجود"
 sleep 3
