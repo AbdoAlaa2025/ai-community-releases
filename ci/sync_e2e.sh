@@ -73,8 +73,21 @@ A=$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device/{print $1; exit}')
 say "المحاكي الأول: $A"
 AVD_NAME=$("$SDK/emulator/emulator" -list-avds 2>/dev/null | head -1)
 [ -n "$AVD_NAME" ] || bad "مفيش AVD جاهز"
-say "الـAVD: $AVD_NAME"
-"$SDK/emulator/emulator" -avd "$AVD_NAME" -port 5556 -read-only -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full >emuB.log 2>&1 &
+say "الـAVD بتاع الأكشن: $AVD_NAME"
+# مينفعش نعمل إقلاع تاني على نفس الـAVD: المحاكي الأول ماسك قفل الكتابة،
+# والـ-read-only مارضيش (Another emulator instance is running). فبنعمل AVD تاني
+# من نفس صورة النظام — إنشاؤه ثواني ومحتاجش إقلاع.
+SYSDIR=$(grep -m1 '^image.sysdir.1=' "$HOME/.android/avd/$AVD_NAME.avd/config.ini" 2>/dev/null | cut -d= -f2)
+[ -n "$SYSDIR" ] || bad "مش لاقي صورة النظام في config.ini"
+IMG=$(echo "${SYSDIR%/}" | tr '/' ';')
+say "صورة النظام: $IMG"
+AVD2=b2
+if ! "$SDK/emulator/emulator" -list-avds 2>/dev/null | grep -qx "$AVD2"; then
+  echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n $AVD2 -k "$IMG" --force 2>&1 | tail -3
+fi
+"$SDK/emulator/emulator" -list-avds
+[ -f "$HOME/.android/avd/$AVD2.ini" ] || bad "الـAVD التاني ماتعملش"
+"$SDK/emulator/emulator" -avd "$AVD2" -port 5556 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full >emuB.log 2>&1 &
 EMU_B_PID=$!
 sleep 10
 if ! kill -0 "$EMU_B_PID" 2>/dev/null; then echo "--- emuB.log"; tail -20 emuB.log; bad "المحاكي التاني مات فورًا"; fi
