@@ -229,6 +229,32 @@ EDIT_ON_B=$(python3 -c "import sqlite3;r=sqlite3.connect('/tmp/b3.db').execute(\
 say "العنوان على B بعد المزامنة التانية: $EDIT_ON_B"
 if [ "$EDIT_ON_B" = "$NEW_TITLE" ]; then echo "EDIT_SYNC PASS ($EDIT_ON_B)"; else echo "EDIT_SYNC FAIL (A=$NEW_TITLE B=$EDIT_ON_B)"; fi
 
+echo "== 11) حذف المهمة على A ومزامنة تالتة (لازم تختفي من B وتسب علامة حذف)"
+adb -s $A shell am force-stop "$PKG" >/dev/null 2>&1; sleep 2
+adb -s $A shell am start -n "$PKG/.MainActivity" --es screen "edit:tasks:$TID" >/dev/null 2>&1
+wait_text $A "حذف" 12 || bad "زرار الحذف مش موجود في المحرر"
+tap_text $A "حذف" || bad "مش قادر أدوس حذف"
+sleep 3
+tap_text $A "احذف" || bad "تأكيد الحذف مش ظاهر"
+sleep 4
+shot $A sync_a_deleted
+pull_db $A /tmp/a4.db || bad "مش قادر أسحب قاعدة A بعد الحذف"
+LEFT_A=$(python3 -c "import sqlite3;print(sqlite3.connect('/tmp/a4.db').execute(\"select count(*) from tasks where id=$TID\").fetchone()[0])" 2>/dev/null || echo err)
+say "المهمة على A بعد الحذف: $LEFT_A"
+[ "$LEFT_A" = "0" ] || bad "الحذف مامسحش الصف من A ($LEFT_A)"
+
+adb -s $A shell am force-stop "$PKG" >/dev/null 2>&1; sleep 2
+adb -s $A shell am start -n "$PKG/.MainActivity" --es screen homesync >/dev/null 2>&1
+sleep 6
+tap_text $A "زامن دلوقتي" || bad "زرار «زامن دلوقتي» مش موجود (حذف)"
+sleep 15
+shot $A sync_a_after_delete_sync
+pull_db $B /tmp/b4.db || bad "مش قادر أسحب قاعدة B بعد مزامنة الحذف"
+LEFT_B=$(python3 -c "import sqlite3;print(sqlite3.connect('/tmp/b4.db').execute(\"select count(*) from tasks where title like 'SyncE2E%'\").fetchone()[0])" 2>/dev/null || echo err)
+TOMB_B=$(python3 -c "import sqlite3;print(sqlite3.connect('/tmp/b4.db').execute(\"select count(*) from sync_tombstones where tbl='tasks'\").fetchone()[0])" 2>/dev/null || echo err)
+say "المهمة على B بعد المزامنة: $LEFT_B · علامات الحذف على B: $TOMB_B"
+if [ "$LEFT_B" = "0" ] && [ "$TOMB_B" != "0" ] && [ "$TOMB_B" != "err" ]; then echo "DELETE_SYNC PASS"; else echo "DELETE_SYNC FAIL"; fi
+
 if [ "$ON_B" = "1" ]; then
   echo "SYNC_E2E: PASS — المهمة اللي اتعملت على A وصلت قاعدة B"
   echo "SYNC_E2E_RESULT PASS"
