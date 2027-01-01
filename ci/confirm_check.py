@@ -22,17 +22,21 @@ done = c.execute(
 print("done_suggestions", done)
 if len(done) >= 1: ok("الاقتراحات المتسجلة اتقفلت (%d)" % len(done))
 else: bad("مفيش اقتراح اتقفل")
-if rows and done:
-    t, a, k, d = rows[0]
-    m, cents, kind = done[0]
+# كل اقتراح متقفل لازم يبقى له صف مصروف واحد بنفس الاسم والمبلغ والنوع.
+# المقارنة بالاسم مش بالترتيب: الضغط المزدوج بيسجّل أكتر من اقتراح، وترتيب
+# الصفوف في الجدولين مش واحد.
+by_title = {r[0]: r for r in rows}
+for m, cents, kind in done:
     cents = int(cents or 0)
-    # أول صف في expenses لازم يطابق أول اقتراح متقفل
-    if abs(float(a) - cents / 100.0) < 0.001: ok("المبلغ في المصروفات مطابق للاقتراح (%.2f)" % (cents / 100.0))
-    else: bad("المبلغ في المصروفات %s والاقتراح %s" % (a, cents))
-    if k == kind: ok("النوع اتنقل زي ما هو (%s)" % k)
-    else: bad("النوع في المصروفات %s والاقتراح %s" % (k, kind))
-    if t == m: ok("اسم التاجر اتنقل للمصروف (%s)" % t)
-    else: bad("العنوان في المصروفات %s والاقتراح %s" % (t, m))
+    r = by_title.get(m)
+    if r is None:
+        bad("اقتراح «%s» اتقفل ومفيش له صف في المصروفات" % m)
+        continue
+    t, a, k, d = r
+    if abs(float(a) - cents / 100.0) < 0.001: ok("مبلغ «%s» في المصروفات مطابق للاقتراح (%.2f)" % (m, cents / 100.0))
+    else: bad("مبلغ «%s» في المصروفات %s والاقتراح %s" % (m, a, cents))
+    if k == kind: ok("نوع «%s» اتنقل زي ما هو (%s)" % (m, k))
+    else: bad("نوع «%s» في المصروفات %s والاقتراح %s" % (m, k, kind))
 
 new = c.execute("SELECT count(*) FROM expense_suggestions WHERE status='new'").fetchone()[0]
 print("still_new", new)

@@ -138,4 +138,24 @@ if [ "$OK" != "1" ]; then
 fi
 echo "== الفيد العام بيقول vc$VC: PASS"
 
+# صفحة التحميل (Cloudflare Pages) هي اللي بيشوفها أي حد جديد، ومستقلة عن الفيد.
+# صفحة بتقول نسخة قديمة = اللي بينزّل بياخد نسخة أقدم من اللي عنده. بتتقارن بالبصمة.
+echo "== صفحة التحميل لازم تكون متزامنة"
+PAGE_OK=0
+for i in $(seq 1 12); do
+  PJ="$(curl -fsS --max-time 20 "https://aicommunity-updates.pages.dev/version.json" 2>/dev/null || true)"
+  PV="$(printf '%s' "$PJ" | python3 -c "import json,sys;print(json.load(sys.stdin).get('versionCode',''))" 2>/dev/null || true)"
+  PS="$(printf '%s' "$PJ" | python3 -c "import json,sys;print((json.load(sys.stdin).get('sha256') or '').lower())" 2>/dev/null || true)"
+  echo "   محاولة $i: الصفحة → versionCode=${PV:-غير مقروء} sha=${PS:-غير مقروء}"
+  [ "$PV" = "$VC" ] && [ "$PS" = "$SHA_BUILT" ] && { PAGE_OK=1; break; }
+  sleep 10
+done
+if [ "$PAGE_OK" != "1" ]; then
+  echo "!! صفحة التحميل مش متزامنة مع vc$VC — برجّع الإصدار $TAG لـdraft"
+  RID2="$(curl -fsS -H "Authorization: token $TOKEN" "https://api.github.com/repos/$REPO/releases/tags/$TAG" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))" 2>/dev/null || true)"
+  [ -n "$RID2" ] && curl -fsS -X PATCH -H "Authorization: token $TOKEN" -H "Content-Type: application/json" -d '{"draft":true}' "https://api.github.com/repos/$REPO/releases/$RID2" >/dev/null
+  exit 22
+fi
+echo "== صفحة التحميل متزامنة: PASS"
+
 echo "== تم: $TAG"
