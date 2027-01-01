@@ -31,21 +31,21 @@ if "expense_suggestions" not in names:
 cols = [r[1] for r in c.execute("PRAGMA table_info(expense_suggestions)")]
 print("columns", cols)
 rows = c.execute(
-    "SELECT id,amount,kind,merchant,last4,source,at,status,fp FROM expense_suggestions ORDER BY id"
+    "SELECT id,amount_cents,kind,merchant,last4,source,at,status,fp FROM expense_suggestions ORDER BY id"
 ).fetchall()
 print("rows", len(rows))
 for r in rows:
     print("row", " | ".join("%s=%s" % (k, v) for k, v in zip(
-        ["id", "amount", "kind", "merchant", "last4", "source", "at", "status", "fp"], r)))
+        ["id", "amount_cents", "kind", "merchant", "last4", "source", "at", "status", "fp"], r)))
 
 if len(rows) != 2:
     bad("عدد الصفوف %d، والمتوقع ٢ (بنك إنجليزي + بنك عربي، والتكرار والفولس اتجاهلوا)" % len(rows))
 
-amounts = sorted(round(float(r[1]), 2) for r in rows)
-if amounts == [185.5, 250.0]:
-    ok("المبالغ صح: ٢٥٠٫٠٠ و ١٨٥٫٥٠ (الأرقام العربي-هندي اتحولت)")
+amounts = sorted(int(r[1]) for r in rows)
+if amounts == [18550, 25000]:
+    ok("المبالغ بالقروش صح: ٢٥٠٠٠ و ١٨٥٥٠ (مفيش float، والأرقام العربي-هندي اتحولت)")
 else:
-    bad("المبالغ غلط: %s" % amounts)
+    bad("المبالغ غلط (بالقروش): %s" % amounts)
 
 if all(r[2] == "expense" for r in rows):
     ok("الاتجاه مصروف في الصفين")
@@ -72,7 +72,7 @@ if all(r[7] == "new" for r in rows):
 else:
     bad("الحالة مش new: %s" % [r[7] for r in rows])
 
-if any(abs(float(r[1]) - 999.0) < 0.01 for r in rows):
+if any(int(r[1]) == 99900 for r in rows):
     bad("إشعار من حزمة مش بنك اتسجل — الفلتر مش شغال")
 else:
     ok("إشعار الحزمة الغريبة (٩٩٩) ماتسجلش")
@@ -80,7 +80,7 @@ else:
 # مفيش نص إشعار كامل: مفيش خانة فيها جملة من الإشعار، وأطول خانة نصية قصيرة
 leaks = []
 for r in rows:
-    for k, v in zip(["id", "amount", "kind", "merchant", "last4", "source", "at", "status", "fp"], r):
+    for k, v in zip(["id", "amount_cents", "kind", "merchant", "last4", "source", "at", "status", "fp"], r):
         s = "" if v is None else str(v)
         if len(s) > 40:
             leaks.append((k, s[:60]))

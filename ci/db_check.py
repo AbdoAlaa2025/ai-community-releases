@@ -41,10 +41,19 @@ if mode == "check":
         missing = [x for x in ("updated_ms", "updated_by", "sync_uid") if x not in cs]
         if missing:
             need_cols[t] = missing
+    # ميزة ٢: جدول الاقتراحات بيتعمل فاضي وقت الترقية. v7 ماكانش فيه الجدول
+    # أصلًا، فمفيش صف قديم بـfp فاضي يقدر يعطّل دمج أو يعمل تكرار.
+    sug_cols = {r[1] for r in c.execute("PRAGMA table_info(expense_suggestions)")}
+    sug_n = c.execute("SELECT count(*) FROM expense_suggestions").fetchone()[0]
+    print("suggestions_cols", sorted(sug_cols))
+    print("suggestions_rows_after_upgrade", sug_n)
+    sug_ok = {"fp", "amount_cents", "status"} <= sug_cols and sug_n == 0
+    print("SUGGESTIONS_SCHEMA", "PASS" if sug_ok else "FAIL")
+
     print("schema_tables_missing", missing_tables)
     print("schema_columns_missing", need_cols)
     ok = (ver >= 7 and "repeat" in cols and "updated_ms" in cols and "updated_by" in cols
-          and kept >= 5 and not missing_tables and not need_cols)
+          and kept >= 5 and not missing_tables and not need_cols and sug_ok)
     print("UPGRADE_RESULT", "PASS" if ok else "FAIL")
     c.close()
     sys.exit(0 if ok else 1)

@@ -159,6 +159,19 @@ main() {
   if has_text "اقتراحات محتاجة مراجعة"; then ok "شاشة المراجعة ظاهرة"; else bad "شاشة المراجعة مش ظاهرة"; fi
   if has_text "٢٥٠"; then ok "المبلغ ٢٥٠ ظاهر على الشاشة"; else info "المبلغ مش ظاهر بالنص ده (شوف اللقطة)"; fi
 
+  # ٥) زرار «سجّله مصروف»: بيدخل جدول المصروفات، والاقتراح بيتقفل، ومش صفين
+  XY=$(python3 ci/ui_find.py /tmp/d.xml "سجّله مصروف" tap 2>/dev/null) || XY=""
+  if [ -n "$XY" ]; then
+    # ضغطتين ورا بعض من غير انتظار: ده اللي كان بيعمل صفين
+    adb shell input tap $XY; adb shell input tap $XY
+    sleep 4
+    shot bank-after-confirm
+    pull_db /tmp/aic2.db || bad "مش قادر أسحب القاعدة بعد التسجيل"
+    python3 ci/confirm_check.py /tmp/aic2.db || FAIL=1
+  else
+    bad "زرار «سجّله مصروف» مش موجود على شاشة المراجعة"
+  fi
+
   # ٦) مفيش نص إشعار في لوج التطبيق
   PID=$(adb shell pidof $PKG | tr -d '\r')
   if [ -n "$PID" ]; then
