@@ -183,6 +183,10 @@ main() {
   fi
   sleep 3
   dump nav-4-review.xml
+  # لقطة بعرض 1440 زي ما الطلب: بنكبّر الشاشة بعد ما التطبيق فتح، وبعدين نرجّعها.
+  adb shell wm size 1440x3200 >/dev/null 2>&1; sleep 3
+  shot bank-review-1440
+  adb shell wm size reset >/dev/null 2>&1; sleep 2
   shot bank-review
   if has_text "اقتراحات محتاجة مراجعة"; then ok "شاشة المراجعة ظاهرة"; else bad "شاشة المراجعة مش ظاهرة"; fi
   if has_text "٢٥٠"; then ok "المبلغ ٢٥٠ ظاهر على الشاشة"; else info "المبلغ مش ظاهر بالنص ده (شوف اللقطة)"; fi
@@ -205,8 +209,36 @@ main() {
     shot bank-after-confirm
     pull_db /tmp/aic2.db || bad "مش قادر أسحب القاعدة بعد التسجيل"
     python3 ci/confirm_check.py /tmp/aic2.db || FAIL=1
+    # إثبات بصري: شاشة المصروفات وفيها الصف اللي اتسجل
+    dismiss_anr
+    if tap_text "إدارة المصروفات"; then
+      sleep 3
+      adb shell wm size 1440x3200 >/dev/null 2>&1; sleep 3
+      shot expenses-after-confirm
+      adb shell wm size reset >/dev/null 2>&1; sleep 2
+      dump expenses.xml
+    else
+      info "زرار «إدارة المصروفات» مش موجود — اللقطة دي ماتصورتش"
+    fi
   else
     bad "زرار «سجّله مصروف» مش موجود على شاشة المراجعة"
+  fi
+
+  # ٥ب) شاشة النسخ الاحتياطي (فيها كارت «النسخ السحابي مش متاح»)
+  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 4
+  dismiss_anr
+  if tap_text "أنا"; then
+    tap_text "الخصوصية والنسخ الاحتياطي"
+    sleep 2
+    if tap_text "النسخ الاحتياطي والاستيراد"; then
+      sleep 3
+      adb shell wm size 1440x3200 >/dev/null 2>&1; sleep 3
+      shot backup-screen
+      adb shell wm size reset >/dev/null 2>&1; sleep 2
+      dump backup.xml
+    else
+      info "صف «النسخ الاحتياطي والاستيراد» مش موجود"
+    fi
   fi
 
   # ٦) مفيش نص إشعار في لوج التطبيق

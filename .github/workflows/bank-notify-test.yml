@@ -81,5 +81,5 @@ jobs:
           name: bank-notify-${{ inputs.version }}
           path: |
             *.png
-            nav-*.xml
+            *.xml
             applog.txt
