@@ -54,7 +54,7 @@ else:
     bad("الاتجاهات غلط: %s" % kinds)
 
 last4 = sorted(r[4] for r in rows)
-ok("آخر ٤ أرقام: %s" % last4) if last4 == ["4567", "9876"] else bad("آخر ٤ أرقام غلط: %s" % last4)
+ok("آخر ٤ أرقام: %s" % last4) if last4 == ["1122", "4567", "9876"] else bad("آخر ٤ أرقام غلط: %s" % last4)
 
 merch = [r[3] for r in rows]
 print("merchants", merch)
