@@ -2,14 +2,15 @@
  "status": "PASS",
  "package": "com.aladdinadv.aicommunity",
  "version": "0.35.10",
- "versionCode": "175",
- "apk_sha256": "4d9b8be42463b9ff42a2214ff13b8c5b5743d4d5018314c00816732f0cb8ed4f",
- "colors": 281,
+ "versionCode": "184",
+ "apk_sha256": "00e398465a1e7f1f2c5ea7ad78b022e469d6b5b4f3e72816eb51d09ddae65cc0",
+ "colors": 276,
  "area": 0.304,
  "texts": 11,
  "text_mode": "uiautomator",
+ "screen": "مساعدك في يومك",
  "foreground": "app",
- "run_id": "53107315024",
- "run_url": "https://github.com/AbdoAlaa2025/ai-community-releases/actions/runs/53107315024",
- "verified_at": "2027-01-01T07:33:56Z"
+ "run_id": "53150206923",
+ "run_url": "https://github.com/AbdoAlaa2025/ai-community-releases/actions/runs/53150206923",
+ "verified_at": "2027-01-01T14:16:30Z"
 }
