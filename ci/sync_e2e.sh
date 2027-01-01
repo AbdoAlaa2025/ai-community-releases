@@ -14,14 +14,18 @@ bad() { echo "SYNC-E2E: FAIL $*"; exit 1; }
 
 dump() { adb -s "$1" shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/d.xml "$2" >/dev/null 2>&1; }
 
+# الشاشة أطول من الشاشة: الأزرار اللي تحت (إضافة بعنوان · زامن دلوقتي) مش موجودة في
+# الشجرة غير لما تتزحزح في المدى، فبنزوّم لتحت لحد ما نلاقيها بدل ما نقول «مش موجود».
 tap_text() {
-  local s=$1 t=$2 f="/tmp/tap.xml"
-  dump "$s" "$f"
-  local xy
-  xy=$(python3 ci/ui_find.py "$f" "$t" tap 2>/dev/null) || xy=""
-  [ -n "$xy" ] || return 1
-  adb -s "$s" shell input tap $xy
-  return 0
+  local s=$1 t=$2 f="/tmp/tap.xml" xy i
+  for i in 1 2 3 4 5; do
+    dump "$s" "$f"
+    xy=$(python3 ci/ui_find.py "$f" "$t" tap 2>/dev/null) || xy=""
+    if [ -n "$xy" ]; then adb -s "$s" shell input tap $xy; return 0; fi
+    adb -s "$s" shell input swipe 540 1700 540 900 250 >/dev/null 2>&1
+    sleep 2
+  done
+  return 1
 }
 
 wait_text() {
