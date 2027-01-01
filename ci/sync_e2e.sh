@@ -242,8 +242,8 @@ TID=$(python3 -c "import sqlite3;r=sqlite3.connect('/tmp/a2.db').execute(\"selec
 adb -s $A shell am force-stop "$PKG" >/dev/null 2>&1; sleep 2
 adb -s $A shell am start -n "$PKG/.MainActivity" --es screen "edit:tasks:$TID" >/dev/null 2>&1
 wait_text $A "حفظ" 12 || bad "محرر المهمة مافتحش للتعديل"
-SZ=$(adb -s $A shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | head -1); W=${SZ%x*}; H=${SZ#*x}
-adb -s $A shell input tap $((W / 2)) $((H * 185 / 1000)); sleep 1
+tap_text $A "اسم المهمة" || tap_text $A "الاسم" || bad "خانة اسم المهمة مش موجودة (تعديل)"
+sleep 1
 adb -s $A shell input text "2" >/dev/null 2>&1; sleep 1
 tap_text $A "حفظ" || bad "زرار الحفظ مش موجود في التعديل"
 sleep 3
