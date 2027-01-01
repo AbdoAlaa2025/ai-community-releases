@@ -183,8 +183,15 @@ if [ -n "$OTHER" ]; then
   say "صفوف sync_peers على B بعد المحاولات الغلط = $NWB"
   [ "$NWB" = "0" ] || bad "B سجل نظير من محاولات غلط"
   echo "WRONG_CODE PASS (مفيش نظير على أي جهاز)"
+  # الدليل من قاعدة A نفسها مش من نص الشاشة: العدّاد ووقت التهدئة بيتحفظوا في sync_meta.
+  pull_db $A /tmp/ablock.db || true
+  FZ=$(python3 -c "import sqlite3;c=sqlite3.connect('/tmp/ablock.db');f=dict(c.execute(\"select key,value from sync_meta where key in ('pair_fail_n','pair_fail_until')\").fetchall());print(f.get('pair_fail_n','0'),f.get('pair_fail_until','0'))" 2>/dev/null || echo "err err")
+  set -- $FZ
+  FN=${1:-0}; FU=${2:-0}
+  say "عدّاد المحاولات الغلط على A: $FN · وقت التهدئة: $FU"
+  if [ "$FN" -ge 5 ] 2>/dev/null && [ "$FU" -gt 0 ] 2>/dev/null; then echo "PAIR_THROTTLE PASS (عدّاد=$FN، تهدئة مسجلة)"; else echo "PAIR_THROTTLE FAIL (عدّاد=$FN، تهدئة=$FU)"; fi
   dump $A /tmp/ablock.xml
-  if grep -q "محاولات كتير" /tmp/ablock.xml; then echo "PAIR_THROTTLE PASS"; else echo "PAIR_THROTTLE FAIL (مفيش رسالة تهدئة)"; fi
+  grep -q "محاولات كتير" /tmp/ablock.xml && echo "PAIR_THROTTLE_MSG PASS" || echo "PAIR_THROTTLE_MSG غير ظاهر في الشجرة"
   shot $A sync_a_throttled
   say "بنستنى ٦٥ ثانية لحد ما التهدئة تخلص"
   sleep 65
