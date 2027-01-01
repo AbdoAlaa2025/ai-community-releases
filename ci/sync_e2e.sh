@@ -260,7 +260,9 @@ tap_text $A "زامن دلوقتي" || bad "زرار «زامن دلوقتي» �
 sleep 15
 shot $A sync_a_after_edit_sync
 pull_db $B /tmp/b3.db || bad "مش قادر أسحب قاعدة B بعد تعديل المزامنة"
-EDIT_ON_B=$(python3 -c "import sqlite3;r=sqlite3.connect('/tmp/b3.db').execute(\"select title from tasks where title like 'SyncE2E%' limit 1\").fetchone();print(r[0] if r else '-')" 2>/dev/null)
+# المقارنة بالعنوان الجديد بالظبط مش بـLIKE 'SyncE2E%': التعديل بيدخل حرف في نص
+# العنوان (SyncE2E ← SyncE22E) فالبادئة بتتغيّر والـLIKE كان بيقول «مش موجود» غلط.
+EDIT_ON_B=$(NEW_TITLE="$NEW_TITLE" python3 -c "import sqlite3,os;r=sqlite3.connect('/tmp/b3.db').execute('select title from tasks where title=? limit 1',(os.environ['NEW_TITLE'],)).fetchone();print(r[0] if r else '-')" 2>/dev/null || echo '-')
 say "العنوان على B بعد المزامنة التانية: $EDIT_ON_B"
 if [ "$EDIT_ON_B" = "$NEW_TITLE" ]; then echo "EDIT_SYNC PASS ($EDIT_ON_B)"; else echo "EDIT_SYNC FAIL (A=$NEW_TITLE B=$EDIT_ON_B)"; fi
 
@@ -285,7 +287,7 @@ tap_text $A "زامن دلوقتي" || bad "زرار «زامن دلوقتي» �
 sleep 15
 shot $A sync_a_after_delete_sync
 pull_db $B /tmp/b4.db || bad "مش قادر أسحب قاعدة B بعد مزامنة الحذف"
-LEFT_B=$(python3 -c "import sqlite3;print(sqlite3.connect('/tmp/b4.db').execute(\"select count(*) from tasks where title like 'SyncE2E%'\").fetchone()[0])" 2>/dev/null || echo err)
+LEFT_B=$(NEW_TITLE="$NEW_TITLE" python3 -c "import sqlite3,os;print(sqlite3.connect('/tmp/b4.db').execute('select count(*) from tasks where title=?',(os.environ['NEW_TITLE'],)).fetchone()[0])" 2>/dev/null || echo err)
 TOMB_B=$(python3 -c "import sqlite3;print(sqlite3.connect('/tmp/b4.db').execute(\"select count(*) from sync_tombstones where tbl='tasks'\").fetchone()[0])" 2>/dev/null || echo err)
 say "المهمة على B بعد المزامنة: $LEFT_B · علامات الحذف على B: $TOMB_B"
 if [ "$LEFT_B" = "0" ] && [ "$TOMB_B" != "0" ] && [ "$TOMB_B" != "err" ]; then echo "DELETE_SYNC PASS"; else echo "DELETE_SYNC FAIL"; fi
