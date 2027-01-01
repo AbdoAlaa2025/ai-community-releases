@@ -59,10 +59,17 @@ boot() {
 echo "== 1) محاكيين اتنين"
 IMG="system-images;android-34;google_apis;x86_64"
 AVD=e2e
-if [ ! -d "$HOME/.android/avd/$AVD.avd" ]; then
-  yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "$IMG" >/dev/null 2>&1 || true
-  echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n $AVD -k "$IMG" -d pixel_6 --force >/dev/null 2>&1 || bad "مش قادر أعمل AVD"
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+# المكان اللي المحاكي بيدوّر فيه لازم يبقى هو نفسه اللي avdmanager بيكتب فيه،
+# وإلا المحاكي بيقول Unknown AVD والفحص كله بيقف.
+if ! "$SDK/emulator/emulator" -list-avds 2>/dev/null | grep -qx "$AVD"; then
+  yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+  yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "$IMG" 2>&1 | tail -3 || true
+  echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n $AVD -k "$IMG" --device "pixel_6" --force 2>&1 | tail -5
 fi
+echo "--- AVDs:"; "$SDK/emulator/emulator" -list-avds || true; ls -l "$ANDROID_AVD_HOME" 2>/dev/null || true
+[ -f "$ANDROID_AVD_HOME/$AVD.ini" ] || bad "الـAVD مش موجود في $ANDROID_AVD_HOME"
 # بالترتيب مش مع بعض: الاتنين مع بعض على runner صغير بيبطّأوا الإقلاع لحد المهلة.
 "$SDK/emulator/emulator" -avd $AVD -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >emuA.log 2>&1 &
 sleep 5
