@@ -1,0 +1,62 @@
+name: signature-guard
+# حارس التوقيع: مفيش إصدار يعدّي من غير توقيع v2 وv3 وبصمة مطابقة للمعروفة.
+# fail-closed: أي حاجة مش مقروءة = رفض، مش تحذير.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "اسم الإصدار اللي يتفحص"
+        required: true
+        default: "shot-141"
+      expect_fingerprint:
+        description: "اختياري: بصمة متوقعة بديلة (لاختبار إن الحارس بيرفض)"
+        required: false
+        default: ""
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: نزّل أصول الإصدار
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D assets --clobber
+          ls -l assets
+          ls assets/*.apk >/dev/null 2>&1 || { echo "::error::مفيش APK في الإصدار $TAG"; exit 1; }
+      - name: توقيع v2 وv3 والبصمة
+        env:
+          WANT: ${{ inputs.expect_fingerprint }}
+        run: |
+          set -uo pipefail
+          EXPECT="$(cat site/expected-cert.txt | tr -d '[:space:]')"
+          [ -n "${WANT:-}" ] && EXPECT="$WANT"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+          echo "build-tools: $BT"
+          FAILED=0
+          for apk in assets/*.apk; do
+            echo "== $apk"
+            OUT="$("$BT/apksigner" verify --print-certs -v "$apk" 2>&1)"
+            echo "$OUT" | head -20
+            printf '%s' "$OUT" | python3 ci/cert_check.py "$EXPECT" || FAILED=1
+          done
+          [ "$FAILED" = 0 ] || { echo "::error::فشل حارس التوقيع"; exit 1; }
+      - name: test-proof.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+          APK="$(ls assets/*.apk | head -1)"
+          VC="$("$BT/aapt2" dump badging "$APK" 2>/dev/null | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
+          [ -n "$VC" ] || VC="غير مقروء"
+          python3 ci/mk_test_proof.py "$APK" "$VC" "$GITHUB_SHA" "$GITHUB_RUN_ID" "signature-guard"
+          cat test-proof.json
+          gh release upload "$TAG" test-proof.json -R "$GITHUB_REPOSITORY" --clobber || { echo "::error::مش قادر أرفع test-proof.json"; exit 1; }
