@@ -225,8 +225,12 @@ main() {
   fi
 
   # ٥ب) شاشة النسخ الاحتياطي (فيها كارت «النسخ السحابي مش متاح»)
-  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 4
+  # لازم إعادة تشغيل نظيفة: بعد شاشة المصروفات مفيش شريط تنقل، فـam start لوحده
+  # بيرجّع نفس الشاشة (كان بيخلي الخطوة كلها تفشل في صمت).
+  adb shell am force-stop $PKG >/dev/null 2>&1; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 5
   dismiss_anr
+  wait_app_ready || info "التطبيق مافتحش على شاشة معروفة قبل لقطة النسخ الاحتياطي"
   if tap_text "أنا"; then
     tap_text "الخصوصية والنسخ الاحتياطي"
     sleep 2
