@@ -1,0 +1,46 @@
+name: sync-e2e
+# اختبار المزامنة بين جهازين: محاكيين اتنين على نفس الـrunner.
+# B بيعمل كود إقران، A بيتصل بيه بعنوانه، A بيعمل مهمة، ولازم تظهر في قاعدة B.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: "رابط تنزيل مباشر للـAPK"
+        required: true
+      apk_sha256:
+        description: "بصمة الـAPK المتوقعة"
+        required: false
+        default: ""
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: نزّل الـAPK
+        env:
+          URL: ${{ inputs.apk_url }}
+          WANT: ${{ inputs.apk_sha256 }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -o app.apk "$URL"
+          GOT="$(sha256sum app.apk | cut -d' ' -f1)"
+          echo "sha256: $GOT"
+          if [ -n "$WANT" ] && [ "$WANT" != "$GOT" ]; then echo "::error::بصمة الـAPK مختلفة: $GOT مقابل $WANT"; exit 1; fi
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: محاكيين + اختبار المزامنة
+        run: bash ci/sync_e2e.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sync-e2e
+          path: |
+            sync_*.png
+            logcat_a.txt
+            logcat_b.txt
