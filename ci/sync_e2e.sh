@@ -107,6 +107,12 @@ for s in $A $B; do
   adb -s "$s" shell settings put global window_animation_scale 0 >/dev/null 2>&1
   adb -s "$s" shell settings put global transition_animation_scale 0 >/dev/null 2>&1
   adb -s "$s" shell settings put global animator_duration_scale 0 >/dev/null 2>&1
+  # شاشة المحاكي الافتراضية ٣٢٠×٦٤٠ — أصغر من أي موبايل حقيقي، واللقطات كانت
+  # بتطلع نص متقطّع. بنكبّرها لعرض قريب من موبايل المستخدم (720×1604) قبل أي لقطة.
+  adb -s "$s" shell wm size 720x1604 >/dev/null 2>&1
+  adb -s "$s" shell wm density 320 >/dev/null 2>&1
+  sleep 3
+  say "$s: $(adb -s "$s" shell wm size | tr -d '\r')"
 done
 
 echo "== 2) تثبيت التطبيق على الاتنين"
