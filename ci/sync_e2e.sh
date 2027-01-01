@@ -185,6 +185,8 @@ ON_A=$(python3 -c "import sqlite3;print(sqlite3.connect('/tmp/a2.db').execute(\"
 say "TASK_ON_A PASS"
 
 echo "== 8) A بيزامن مع B"
+# من غير force-stop، التطبيق بيفضل واقف على محرر المهمة والـintent الجديد مابيغيّرش الشاشة.
+adb -s $A shell am force-stop "$PKG" >/dev/null 2>&1; sleep 2
 adb -s $A shell am start -n "$PKG/.MainActivity" --es screen homesync >/dev/null 2>&1
 sleep 6
 tap_text $A "زامن دلوقتي" || bad "زرار «زامن دلوقتي» مش موجود"
