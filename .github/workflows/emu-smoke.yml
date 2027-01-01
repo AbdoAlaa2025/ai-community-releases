@@ -25,6 +25,10 @@ on:
         description: "مستوى أندرويد للمحاكي (33 أو 34)"
         required: false
         default: "34"
+      expect_screen:
+        description: "اختياري: بصمة نصية متوقعة على الشاشة (للتحقق إن البوابة بترفض لما تكون غلط)"
+        required: false
+        default: ""
       target:
         description: "google_apis = Pixel launcher · default = AOSP Launcher3"
         required: false
@@ -78,6 +82,7 @@ jobs:
           # GITHUB_REF_NAME (اسم الفرع) ويفضل الإثبات يقول «labels» بدل 1.4.60،
           # والبوابة ترفض إثبات PASS سليم.
           EMU_VERSION: ${{ inputs.version }}
+          EMU_EXPECT_SCREEN: ${{ inputs.expect_screen }}
         with:
           api-level: ${{ inputs.api }}
           target: ${{ inputs.target }}
