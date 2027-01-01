@@ -25,6 +25,7 @@ else: bad("مفيش اقتراح اتقفل")
 if rows and done:
     t, a, k, d = rows[0]
     m, cents, kind = done[0]
+    cents = int(cents or 0)
     # أول صف في expenses لازم يطابق أول اقتراح متقفل
     if abs(float(a) - cents / 100.0) < 0.001: ok("المبلغ في المصروفات مطابق للاقتراح (%.2f)" % (cents / 100.0))
     else: bad("المبلغ في المصروفات %s والاقتراح %s" % (a, cents))
