@@ -47,14 +47,19 @@ pull_db() {
 }
 
 boot() {
-  local s=$1 i
-  adb -s "$s" wait-for-device
-  # صورة aosp_atd بتقلع في دقيقة-دقيقتين؛ المهلة واسعة عشان أي بطء مش يقطع الفحص.
-  for i in $(seq 1 120); do
-    [ "$(adb -s "$s" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && return 0
+  # wait-for-device من غير timeout بيعلّق للأبد لو المحاكي ماسجلش عند adb —
+  # ده اللي خلّى رن كامل يقعد ٢٥ دقيقة من غير ما يقول حاجة.
+  local s=$1 i st
+  if ! timeout 150 adb -s "$s" wait-for-device >/dev/null 2>&1; then
+    echo "boot[$s]: wait-for-device مارجعش"; adb devices; return 1
+  fi
+  for i in $(seq 1 100); do
+    st=$(adb -s "$s" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+    [ "$st" = "1" ] && { echo "boot[$s]: خلص في $((i * 3)) ثانية"; return 0; }
+    if [ $((i % 10)) -eq 0 ]; then echo "boot[$s]: $((i * 3))s st=$st"; adb devices; fi
     sleep 3
   done
-  return 1
+  echo "boot[$s]: ماخلصش"; adb devices; return 1
 }
 
 echo "== 0) adb"
@@ -70,7 +75,9 @@ AVD_NAME=$("$SDK/emulator/emulator" -list-avds 2>/dev/null | head -1)
 [ -n "$AVD_NAME" ] || bad "مفيش AVD جاهز"
 say "الـAVD: $AVD_NAME"
 "$SDK/emulator/emulator" -avd "$AVD_NAME" -port 5556 -read-only -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full >emuB.log 2>&1 &
-sleep 5
+EMU_B_PID=$!
+sleep 10
+if ! kill -0 "$EMU_B_PID" 2>/dev/null; then echo "--- emuB.log"; tail -20 emuB.log; bad "المحاكي التاني مات فورًا"; fi
 B=emulator-5556
 boot $B || { echo "--- emuB.log"; tail -30 emuB.log; adb devices; bad "المحاكي التاني ماقلعش"; }
 say "المحاكي التاني قلع: $B"
